@@ -438,3 +438,43 @@ test('DUC-12: reorder mode only shows drag and arrow controls, preserves order a
   await expect(page.getByRole('button',{name:'Sắp xếp',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Xong',exact:true})).toHaveCount(0);
 });
+
+test('DUC-12: compact category toolbar groups Add and Reorder, responsive label, mode heading',async({page})=>{
+  await openCategories(page);
+  const heading=page.locator('.mk-category-list-heading');
+  const toolbar=heading.getByRole('group',{name:'Thao tác danh mục'});
+  const sort=toolbar.getByRole('button',{name:'Sắp xếp',exact:true});
+  const add=toolbar.getByRole('button',{name:'Thêm danh mục',exact:true});
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    await expect(heading.getByRole('heading',{name:'Danh mục hoạt động',exact:true})).toBeVisible();
+    const a=await sort.boundingBox(),b=await add.boundingBox(),h=await heading.boundingBox();
+    for(const rect of [a,b]){
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(rect.x).toBeGreaterThanOrEqual(h.x-1);
+      expect(rect.x+rect.width).toBeLessThanOrEqual(h.x+h.width+1);
+    }
+    expect(Math.abs(a.y+a.height/2-b.y-b.height/2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.x-a.x-a.width-8)).toBeLessThanOrEqual(1);
+    expect(await sort.locator('svg').getAttribute('width')).toBe('20');
+    await expect(sort).toHaveAttribute('title','Sắp xếp');
+    if(width<768){
+      await expect(sort.locator('.mk-category-reorder-label')).toBeHidden();
+      expect(Math.abs(a.width-44)).toBeLessThanOrEqual(1);
+    }else await expect(sort.locator('.mk-category-reorder-label')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await sort.focus();
+  await page.keyboard.press('Enter');
+  await expect(heading.getByRole('heading',{name:'Sắp xếp danh mục',exact:true})).toBeVisible();
+  await expect(add).toHaveCount(0);
+  await expect(sort).toHaveCount(0);
+  await expect(page.getByText('Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.',{exact:true})).toBeVisible();
+  await toolbar.getByRole('button',{name:'Xong',exact:true}).click();
+  await expect(heading.getByRole('heading',{name:'Danh mục hoạt động',exact:true})).toBeVisible();
+  await expect(sort).toBeVisible();
+  await add.click();
+  await expect(dialog(page)).toHaveAccessibleName('Thêm danh mục');
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+});
