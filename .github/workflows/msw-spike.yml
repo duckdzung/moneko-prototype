@@ -42,7 +42,7 @@ jobs:
           printf '%s\n' '{"private":true,"dependencies":{"msw":"2.15.0"}}' > package.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           cp package-lock.json "$GITHUB_WORKSPACE/msw-evidence/audit-package-lock.json"
-          test "$(sha256sum package-lock.json | cut -d\' \' -f1)" = 2cf51414a46c8b3696eff7b1a0f016905699dd7de91480578f6568bffc83ddf6
+          test "$(sha256sum package-lock.json | cut -d' ' -f1)" = 2cf51414a46c8b3696eff7b1a0f016905699dd7de91480578f6568bffc83ddf6
           npm audit --json > "$GITHUB_WORKSPACE/msw-evidence/audit.json"
           cat "$GITHUB_WORKSPACE/msw-evidence/audit.json"
       - name: Compile fixture
@@ -65,7 +65,7 @@ jobs:
         run: |
           yarn build
           test ! -e dist/mockServiceWorker.js
-          ! grep -rl 'MOCK_ACTIVATE\|INTEGRITY_CHECK_REQUEST' dist/assets
+          if grep -rEl 'MOCK_ACTIVATE|INTEGRITY_CHECK_REQUEST' dist/assets; then exit 1; fi
       - name: Install isolated Playwright
         id: playwright
         if: ${{ !cancelled() && steps.browser-build.outcome == 'success' }}
