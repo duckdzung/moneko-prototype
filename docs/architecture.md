@@ -1,0 +1,49 @@
+# Moneko frontend architecture — accepted direction (DUC-14)
+Status: **ADR-01..07 directions accepted by the user on 2026-12-04.** Individual library/runtime adoption remains subject to scoped compatibility spikes and review; this approval does not authorize installing dependencies or changing approved UX/business rules.
+Context: approved prototype v0.5.0 baseline, PRODUCT.md principles, DUC-13/14..23. Preserve Oat & Cocoa and approved Vietnamese UX/Business Rules.
+
+## Target dependency direction
+```
+src/
+  app/                 # bootstrap, providers, shell, routes
+  pages/               # route-level composition when needed
+  features/            # accounts, categories, transactions, recurring, overview
+  domain/              # pure business entities, ledger/date/rules operations
+  shared/              # UI primitives, reusable business UI, formatters, tokens
+  api/                 # DTO contracts, typed HTTP client, endpoint functions
+  mocks/               # dev/test HTTP handlers, seed, authoritative mock store
+```
+App/pages compose feature public entry points. Features may use domain, api and shared. Domain imports no React, browser globals, API or UI. API uses serializable contracts and no feature UI; mocks use domain/contract code, never UI. Shared primitives do not import features; shared business components may use domain types or supplied props, never feature internals. Do not require empty folders, index barrels or repositories for every entity. Move files only when a real migration needs them.
+
+### ADR-01 — Modular extraction
+Use incremental feature extraction; keep existing pure utilities and transfer shared ledger validation to domain when ownership becomes clear. Prefer props and local state, small composition; no global state library or full rewrite. Alternative layer-only folders retain coupling; big-bang rewrite risks approved behavior. Route and UI state remain separate from canonical finance data.
+
+### ADR-02 — CSS / tokens / lint
+Use CSS custom properties for semantic tokens, Tailwind 4 @theme inline for utilities, CSS Modules for complex local selectors. One reset and explicit cascade order; retain legacy CSS behind migration seams, remove only after equivalent callers moved. Semantic role (surface/text/border/status/focus) instead of color-name tokens in features. Keep current palette and breakpoints first; contrast changes require visual review. Alternative CSS-in-JS introduces runtime/tooling; all utilities can obscure complex selectors. DUC-16 introduces scoped style checks and staged TS/ESLint strictness; choose Stylelint rules after pilot (avoid blanket legacy violations). DUC-23 requires strict build/lint, no blanket any or suppression. WCAG 2.2 AA target, Moneko 44px controls; no compliance claim until audited.
+
+### ADR-03 — Common components
+Prefer native controls and existing proven behavior. Evaluate existing Radix UI for dialogs/select/menu/focus as needed; CVA only if variants repeat. Avoid importing a full styled kit or replacing all controls. Storybook: defer installation until DUC-17 has enough stable primitives and can justify a catalog vs a lightweight internal component showcase; compare accessibility and visual testing workflow. Forms: local state first, evaluate existing React Hook Form/Zod where repeated validation justifies it; domain remains authoritative. Validate locked React 19/Vite/TS compatibility in isolated spike before dependency or component-library changes.
+
+### ADR-04 — Routing
+React Router candidate for stable routes, deep links and browser back; current view state is simple and proven. Decide route map, modal handling, filter retention, draft/dirty guard, refresh/404 and hosting fallback in DUC-19 after spike and UX review. Do not assume URLs or back semantics already approved. No new router now.
+
+### ADR-05 — API and mocking
+Use feature-neutral typed fetch wrapper + DTOs, explicit HTTP errors/abort, bounded parsing/validation at boundary. MSW candidate for intercepting real HTTP in dev/browser/Node tests; one in-memory store, pure domain commands, deterministic fixtures/reset, controlled error and latency. Alternative direct fake functions are simpler but hide HTTP failure modes. No speculative backend schema/authentication or persisted financial data. Mock worker off in production build by default; explicit preview/test opt-in only. DUC-20 contracts/store first; DUC-21 HTTP/MSW after compatibility and behavior spike. Preserve transaction IDs, occurrence key, processed markers, inclusive end, balance precision, atomic mutations.
+
+### ADR-06 — Server state
+TanStack Query candidate after HTTP boundary; compare with minimal fetch hooks using loading/error/retry/cancellation/invalidation test cases. If adopted, query cache is a read model, mock store is authoritative. Mutations invalidate dependent account/category/transaction/recurring queries together; no duplicated ledger state, no optimistic updates until consistency proven. Preserve manual recent/default changes only on successful permitted operations. Decide in DUC-22; no dependency now.
+
+### ADR-07 — Cross-platform architecture
+Status: **Accepted strategy (user approval 2026-12-04); runtime adoption pending compatibility spike.**
+Decision: Web-first, Cross-platform-ready. Preserve React 19, TypeScript, Vite, Tailwind 4 and Oat & Cocoa. Target Web, macOS, Windows, Android and iOS. Prefer Tauri 2 for native packaging; do not install or lock it in DUC-14..23. Reuse UI/domain/contracts; use platform adapters only when a concrete integration needs them. No direct native SDK imports from features/domain; keep web build independently functional. PWA is optional, not required for native packaging.
+Alternatives: Flutter requires Dart/UI rewrite; React Native/Expo requires adapting DOM UI and separate desktop targets; Capacitor plus Electron preserves web UI but introduces two runtime families. Tauri preserves current UI and offers a common native shell, but system WebViews differ and Rust/platform tooling and plugin support need validation.
+Guardrails: responsive touch/mouse/keyboard, safe areas, virtual keyboard, focus, scroll and reduced motion; avoid Chromium-only assumptions. Test WebKit as well as Chromium before native release; actual system WebViews and physical devices require separate smoke tests. Keep API transport replaceable where platform constraints require; no platform-specific auth/storage in domain. Shared backend for sync and authoritative production ledger/recurrence scheduler; no reliance on app being open. Native permissions least privilege; no credentials or real finance data in prototype; mock worker disabled in production. Auth/storage, offline sync, backend and OS minimum versions remain undecided.
+Compatibility gate after foundation and before native runtime commitment: isolated spike using same built frontend on macOS/Windows/Android/iOS; document build toolchains, actual install/launch, navigation/deep link behavior, CSS/WebView compatibility, touch/keyboard/safe areas, API/CORS/origin, storage/auth feasibility, permissions, plugin availability, signing/distribution requirements and costs. iOS requires macOS/Xcode, Android SDK/NDK, Windows WebView2/C++ tooling. Record evidence and unresolved risks per platform; no native release claim without verification. If unsuitable, revisit alternatives without rewriting domain.
+Roadmap: foundation DUC-14..23 → native compatibility spike → complete Web App (including Budgets/Reports and later backend/sync) → desktop → mobile. No native release date, signing account purchase or implementation authorized. Product discovery can continue in parallel. 
+References: https://v2.tauri.app/ ; https://v2.tauri.app/start/prerequisites/ ; https://v2.tauri.app/distribute/ ; https://v2.tauri.app/security/capabilities/ .
+
+## Migration order and review gates
+DUC-14 baseline/ADRs -> 15 tokens/a11y -> 16 CSS/strictness -> 17 primitives -> 18 business UI/forms -> 19 shell/routes/features -> 20 contracts/store -> 21 client/MSW -> 22 server state -> 23 final QA. DUC-9/10 after foundation. Each PR one issue, scoped diff, exact baseline and acceptance evidence, original 144 behavioral tests, visual/accessibility evidence, migration and rollback notes. Changes to approved UX/business rules, new dependencies, architecture acceptance and merge require user review. No new dependency until isolated spike. Revert individual PR for rollback; avoid force pushes and broad rewrites. Keep production feature statuses unchanged.
+
+## Review references
+Existing Linear DUC-13/14 research: https://react.dev/learn/thinking-in-react ; https://tailwindcss.com/docs/theme ; https://playwright.dev/docs/test-snapshots ; https://www.radix-ui.com/primitives/docs/overview/accessibility ; https://mswjs.io/docs/ ; https://www.w3.org/TR/WCAG22/ . These are design inputs; compatibility with exact locked versions remains unverified.
