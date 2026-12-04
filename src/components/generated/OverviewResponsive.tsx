@@ -1,3 +1,6 @@
+import { Sidebar, MainFrame, BottomNav } from '../../app/AppShell';
+import { OverviewPage } from '../../pages/OverviewPage';
+import { NekoMascot } from '../../shared/ui/Brand';
 import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import { Button, Input, Textarea, Checkbox, Alert } from '../../shared/ui/Controls';
 import { DialogSurface } from '../../shared/ui/DialogSurface';
@@ -23,19 +26,6 @@ import { businessDate as localDate, isoDate, validDate, validateTransaction, val
 import type { TransactionFilter as HistoryFilter } from '../transactions/transaction-utils';
 import { applyRecurringAction, processRecurring, validateRule, planCreation } from '../recurring/recurring-utils';
 import type { Rule, RecurringAction, RecurringLedger, RecurringContext } from '../recurring/recurring-utils';
-const nav = [{
-  label: 'Tổng quan',
-  Icon: LayoutDashboard
-}, {
-  label: 'Giao dịch',
-  Icon: ArrowLeftRight
-}, {
-  label: 'Tài khoản',
-  Icon: Wallet
-}, {
-  label: 'Phân tích',
-  Icon: ChartNoAxesCombined
-}];
 const initial: {
   id: string;
   name: string;
@@ -102,39 +92,6 @@ const initial: {
   date: '01/12/2026',
   Icon: Briefcase
 }];
-function NekoMascot({
-  mood = 'calm',
-  className = ''
-}: {
-  mood?: 'calm' | 'happy' | 'curious';
-  className?: string;
-}) {
-  const happy = mood === 'happy',
-    curious = mood === 'curious';
-  return <svg className={'mk-neko ' + className} viewBox="0 0 150 120" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
- <ellipse cx="73" cy="111" rx="48" ry="5" fill="#80604B" opacity=".10" />
- <path d="M103 94 Q139 108 133 77 Q131 69 125 72" stroke="#B68E70" strokeWidth="11" strokeLinecap="round" fill="none" />
- <ellipse cx="73" cy="89" rx="33" ry="25" fill="#D8C1AA" />
- <ellipse cx="73" cy="96" rx="21" ry="17" fill="#F8F4ED" />
- <path d="M34 49 L30 16 Q29 10 36 13 L57 29 Q73 24 89 29 L111 13 Q117 10 116 18 L113 50" fill="#D8C1AA" stroke="#80604B" strokeWidth="1.8" strokeLinejoin="round" />
- <path d="M36 21 L39 39 L51 31 M109 21 L106 39 L95 31" fill="#D9A99B" />
- <ellipse cx="73" cy="58" rx="42" ry="32" fill="#D8C1AA" stroke="#80604B" strokeWidth="1.8" />
- <path d="M63 28 Q66 40 73 44 Q81 38 83 28" fill="#B68E70" opacity=".55" />
- <ellipse cx="73" cy="72" rx="27" ry="15" fill="#F8F4ED" />
- {happy ? <g stroke="#423329" strokeWidth="2.5" fill="none" strokeLinecap="round"><path d="M51 57 Q57 49 63 57" /><path d="M83 57 Q89 49 95 57" /></g> : <g fill="#423329"><ellipse cx="57" cy="55" rx="3.4" ry={curious ? 5.7 : 4.5} /><ellipse cx="89" cy="55" rx="3.4" ry={curious ? 5.7 : 4.5} /></g>}
- <path d="M69 65 Q73 62 77 65 L73 69 Z" fill="#80604B" />
- <path d={happy ? 'M66 72 Q73 82 80 72 Z' : 'M73 69 Q69 75 64 71 M73 69 Q77 75 82 71'} stroke="#80604B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill={happy ? '#80604B' : 'none'} />
- <ellipse cx="48" cy="67" rx="6" ry="3" fill="#D9A99B" /><ellipse cx="98" cy="67" rx="6" ry="3" fill="#D9A99B" />
- <path d="M36 62 L24 58 M36 69 L23 70 M110 62 L122 58 M110 69 L123 70" stroke="#80604B" strokeWidth="1.2" strokeLinecap="round" />
- <circle cx="73" cy="96" r="16" fill="#D9A05B" stroke="#80604B" strokeWidth="1.8" /><circle cx="73" cy="96" r="12" fill="none" stroke="#80604B" strokeDasharray="2 2" />
- <path d="M67 103 V89 L73 96 L79 89 V103" stroke="#694C39" strokeWidth="2.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
- <ellipse cx="52" cy="99" rx="10" ry="7" fill="#EDE1D3" /><ellipse cx="94" cy="99" rx="10" ry="7" fill="#EDE1D3" />
- {happy && <path d="M117 26 v12 M111 32 h12 M23 37 v8 M19 41 h8" stroke="#D9A05B" strokeWidth="2.5" strokeLinecap="round" />}
- </svg>;
-}
-function Logo() {
-  return <div className="mk-logo"><svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><path d="M10 18 8 4 20 12 Q24 10 28 12 L40 4 38 18 A19 19 0 1 1 10 18" fill="#D9A05B" /><circle cx="24" cy="28" r="14" fill="none" stroke="#80604B" strokeWidth="1.5" strokeDasharray="2 2" /><path d="M17 35V22l7 7 7-7v13" stroke="#694C39" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg><strong>moneko</strong></div>;
-}
 const initialAccounts: PrototypeAccount[] = [{
   value: 'cash-1',
   serial: 1,
@@ -1064,42 +1021,7 @@ export const OverviewResponsive = () => {
     }, 250);
   };
   const DetailIcon = allHistoryCats.find(c => c.id === detail?.categoryId)?.Icon ?? detail?.Icon ?? Wallet;
-  return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><div className="mk"><aside className="mk-side"><Logo /><p className="mk-tag">Money made simple.</p><nav>{nav.map(({
-          label,
-          Icon
-        }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={20} />{label}</button>)}</nav><button className={"mk-settings" + (view === "Cài đặt" || view === "Danh mục" ? " active" : "")} onClick={() => show('Cài đặt')}><Settings size={20} />Cài đặt</button></aside><main className={"mk-main " + (view === "Giao dịch" ? "mk-history-main" : view === "Tài khoản" ? "mk-accounts-main" : "mk-overview-main")}><header><div><div className="mk-mobile"><Logo /><button aria-label="Cài đặt" onClick={() => show('Cài đặt')}><Settings size={24} /></button></div><h1>{['Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(view) ? view : 'Tổng quan'}</h1><p>{view === 'Giao dịch' ? 'Theo dõi và tra cứu các khoản thu chi của bạn.' : view === 'Tài khoản' ? 'Quản lý tiền và số dư theo từng tài khoản.' : view === 'Cài đặt' ? 'Quản lý tùy chọn của bạn.' : view === 'Danh mục' ? 'Tùy chỉnh danh mục thu nhập và chi tiêu.' : 'Tháng ' + Number(currentMonthNumber) + ', ' + currentYear + ' · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.'}</p></div><button className="mk-primary mk-desktop" onClick={open}><Plus size={20} />Thêm giao dịch</button></header>{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <><section className="mk-summary"><button className="mk-balance" onClick={() => show('Tài khoản')}><div className="mk-eyebrow"><Wallet size={20} />Tổng số dư<ChevronRight size={20} /></div><div className="mk-balance-brand"><div className="mk-balance-data"><strong>{money(totalBalance)}</strong><span>{accountOptions.length} tài khoản · Số dư hiện tại</span></div><NekoMascot mood="calm" className="mk-neko-balance" /></div></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon green"><ArrowDownLeft size={20} /></span>Thu nhập</div><strong className="greenText">{money(monthlySummary.income)}</strong><span>Tháng này</span></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon red"><ArrowUpRight size={20} /></span>Chi tiêu</div><strong className="redText">{money(monthlySummary.expense)}</strong><span>Tháng này</span></button></section><div className="mk-details"><section className="mk-card"><div className="mk-section"><h2>Ngân sách</h2><button onClick={() => show('Phân tích')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">Dữ liệu ngân sách minh họa · Chưa đồng bộ giao dịch</p>{[{
-              name: 'Mua sắm',
-              used: 1800000,
-              max: 1500000,
-              Icon: ShoppingBag
-            }, {
-              name: 'Ăn uống',
-              used: 2550000,
-              max: 3000000,
-              Icon: Utensils
-            }, {
-              name: 'Di chuyển',
-              used: 600000,
-              max: 1000000,
-              Icon: Car
-            }].map(({
-              name,
-              used,
-              max,
-              Icon
-            }) => {
-              const p = Math.round(used / max * 100),
-                tone = p > 100 ? 'red' : p >= 80 ? 'amber' : 'green';
-              return <div className="mk-budget" key={name}><div className="mk-budgetTop"><span className={'mk-icon ' + tone}><Icon size={20} /></span><div><b>{name}</b><small>{p > 100 ? 'Vượt hạn mức' : p === 100 ? 'Đạt hạn mức' : p >= 80 ? 'Sắp đạt hạn mức' : 'Trong hạn mức'}</small></div><b className={tone + 'Text'}>{p}%</b></div><div className="mk-track" role="progressbar" aria-label={name} aria-valuenow={Math.min(p, 100)} aria-valuemax={100} aria-valuemin={0}><span className={tone} style={{
-                    width: Math.min(p, 100) + '%'
-                  }} /></div><div className="mk-budgetBottom"><span>{money(used)} / {money(max)}</span><span>{p > 100 ? 'Vượt' : 'Còn'} {money(Math.abs(max - used))}</span></div></div>;
-            })}</section><section className="mk-card mk-recent-card"><div className="mk-section"><h2>Giao dịch gần đây</h2><button onClick={() => show('Giao dịch')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">5 giao dịch mới nhất</p><div className="mk-overview-scroll" role="region" aria-label="Giao dịch gần đây" tabIndex={0}>{rows.slice(0, 5).map(r => <TransactionRow key={r.id} r={r} showDate onSelect={selectTransaction} />)}</div></section></div></>}<footer>moneko · Dữ liệu minh họa</footer></main><nav className="mk-bottom">{nav.slice(0, 2).map(({
-        label,
-        Icon
-      }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={24} /><span>{label}</span></button>)}<button className="mk-add" aria-label="Thêm giao dịch" onClick={open}><Plus size={26} /></button>{nav.slice(2).map(({
-        label,
-        Icon
-      }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={24} /><span>{label}</span></button>)}</nav>{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
+  return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><div className="mk"><Sidebar view={view} show={show} /><MainFrame view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear}>{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} show={show} recentRows={rows.slice(0, 5).map(r => <TransactionRow key={r.id} r={r} showDate onSelect={selectTransaction} />)} />}</MainFrame><BottomNav view={view} show={show} open={open} />{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
       setConfirmDelete(false);
       setDetail(null);
     }}><section className="mk-detail-panel" role="dialog" aria-modal="true" aria-label="Chi tiết giao dịch" onClick={e => e.stopPropagation()} onKeyDown={e => {
