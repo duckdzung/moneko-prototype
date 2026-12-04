@@ -4,7 +4,7 @@ import {
   getAccountDirectory, rowKind, rowAccountEffect, calculateBalances, summarizeRows,
   safeLedger, belongsToAccount, hasAccountTransactions, ruleUsesAccount, isActiveAccount,
   rowAccountsActive, accountActionReason, adjustmentPreview
-} from '../.test-build/account-utils.js';
+} from '../.test-build/accounts/account-utils.js';
 
 const A = { value: 'a', serial: 1, label: 'Cash', type: 'cash', openingBalance: 1_000_000 };
 const B = { value: 'b', serial: 2, label: 'Bank', type: 'bank', openingBalance: 0 };
