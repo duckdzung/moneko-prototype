@@ -1,6 +1,7 @@
 import path from 'path';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -18,6 +19,6 @@ export default defineConfig(({mode})=>({
     generateBundle(){
       this.emitFile({type:'asset',fileName:'mockServiceWorker.js',source:readFileSync(path.resolve(__dirname,'node_modules/msw/lib/mockServiceWorker.js'))});
     }
-  }]:[])],
+  } satisfies Plugin]:[])],
   resolve:{alias:{'@':path.resolve(__dirname,'./src')}},
 }));
