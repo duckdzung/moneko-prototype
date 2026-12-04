@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { API_PATHS } from './contracts.js';
 import type { ApiError, CommandResult, LedgerCommand, LedgerSnapshot } from './contracts.js';
 import { isLedgerCommand, isLedgerSnapshot, isCommandResult } from './validation.js';
@@ -22,7 +23,7 @@ function boundedNumber(value: number, max: number) {
   if(!Number.isSafeInteger(value)||value<1||value>max)throw new ApiClientError('CONFIG','Giới hạn API không hợp lệ.');
   return value;
 }
-async function readJson(response: Response, limit: number, write: boolean, signal: AbortSignal): Promise<unknown> {
+async function readJson(response: Pick<Response,'status'|'headers'|'body'>, limit: number, write: boolean, signal: AbortSignal): Promise<unknown> {
   const fail=(code:FailureCode,message:string)=>new ApiClientError(code,message,response.status,write);
   if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??'')) {
     void response.body?.cancel().catch(()=>{});
@@ -61,7 +62,9 @@ export function createApiClient(options: ApiClientOptions) {
   const timeout=boundedNumber(options.timeoutMs??10000,120000);
   const maxResponse=boundedNumber(options.maxResponseBytes??5*1024*1024,50*1024*1024);
   const maxRequest=boundedNumber(options.maxRequestBytes??256*1024,5*1024*1024);
-  const fetcher=options.fetchImpl??globalThis.fetch.bind(globalThis);
+  const http=axios.create({adapter:'fetch',responseType:'stream',validateStatus:()=>true,withCredentials:false,withXSRFToken:false,
+    maxRedirects:0,fetchOptions:{redirect:'error',cache:'no-store',credentials:'omit'},
+    transformRequest:[(data:unknown)=>data],transformResponse:[(data:unknown)=>data]});
   async function request<T>(path: string, command: LedgerCommand|undefined, parse:(body:unknown,status:number)=>T, signal?:AbortSignal):Promise<T>{
     const write=command!==undefined;
     if(signal?.aborted)throw new ApiClientError('ABORTED','Đã hủy yêu cầu.');
@@ -87,7 +90,28 @@ export function createApiClient(options: ApiClientOptions) {
     const run=async()=>{
       controller.signal.throwIfAborted();
       sent=true;
-      const response=await fetcher(origin+path,{method:write?'POST':'GET',body,headers:{accept:'application/json',...(write?{'content-type':'application/json'}:{})},signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+      // Force one adapter in Node/browser. Preserve the existing cancellation race and
+      // test seam; cancel late response bodies even if the adapter rejects afterward.
+      const transport:typeof fetch=async(input,init)=>{
+        // Axios fetch adapter can override redirect to "manual". Enforce the
+        // existing transport policy at the last actual dispatch boundary.
+        const req=new Request(input,{...init,redirect:'error',credentials:'omit',cache:'no-store'});
+        const result=options.fetchImpl
+          ? await options.fetchImpl(req,{signal:req.signal,credentials:req.credentials,redirect:req.redirect,cache:req.cache})
+          : await globalThis.fetch(req);
+        if(controller.signal.aborted){void result.body?.cancel().catch(()=>{});throw cancellationError();}
+        return result;
+      };
+      const result=await http.request<ReadableStream<Uint8Array>|null>({
+        url:origin+path,method:write?'POST':'GET',data:body,
+        headers:{accept:'application/json',...(write?{'content-type':'application/json'}:{})},
+        signal:controller.signal,env:{fetch:transport}
+      });
+      const headers=new Headers();
+      for(const [name,value] of Object.entries(result.headers)){
+        if(value!=null&&value!==false)headers.set(name,Array.isArray(value)?value.join(', '):String(value));
+      }
+      const response={status:result.status,headers,body:result.data};
       if(controller.signal.aborted){void response.body?.cancel().catch(()=>{});throw cancellationError();}
       if(response.status!==200&&(!write||![400,404,409,422].includes(response.status))){
         void response.body?.cancel().catch(()=>{});

@@ -1,3 +1,5 @@
+import { createStore } from 'zustand/vanilla';
+import type { StoreApi } from 'zustand/vanilla';
 // Transport-independent session state, with one authoritative HTTP snapshot.
 import { ApiClientError } from './client.js';
 import type { createApiClient } from './client.js';
@@ -14,18 +16,17 @@ const transportFailure=(message:string):SessionFailure=>({ok:false,error:{code:'
 const refreshAfter=(c:LedgerCommand)=>c.type==='account.save'||c.type==='account.action'||c.type==='category.change';
 
 export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,options:{refreshRecurring?:boolean}={}){
-  let state:LedgerSessionState={snapshot:initial,busy:false,writeBlocked:false,reconciled:false,notice:''};
-  const listeners=new Set<()=>void>();
-  const update=(patch:Partial<LedgerSessionState>)=>{
-    state={...state,...patch};
-    listeners.forEach(listener=>listener());
+  const store=createStore<LedgerSessionState>()(()=>({snapshot:initial,busy:false,writeBlocked:false,reconciled:false,notice:''}));
+  const update=(patch:Partial<LedgerSessionState>)=>store.setState(patch);
+  const readStore:Pick<StoreApi<LedgerSessionState>,'getState'|'getInitialState'|'subscribe'>={
+    getState:store.getState,getInitialState:store.getInitialState,subscribe:store.subscribe
   };
   const accept=(snapshot:LedgerSnapshot)=>{
     // A single session serializes requests. Regressing revisions are a protocol error,
     // never replace a newer confirmed snapshot with older data.
-    if(snapshot.revision<state.snapshot.revision)throw new ApiClientError('INVALID_RESPONSE','Phiên bản dữ liệu API không hợp lệ.',undefined,true);
-    if(snapshot.revision===state.snapshot.revision){
-      if(JSON.stringify(snapshot)!==JSON.stringify(state.snapshot))throw new ApiClientError('INVALID_RESPONSE','Dữ liệu cùng phiên bản không nhất quán.',undefined,true);
+    if(snapshot.revision<store.getState().snapshot.revision)throw new ApiClientError('INVALID_RESPONSE','Phiên bản dữ liệu API không hợp lệ.',undefined,true);
+    if(snapshot.revision===store.getState().snapshot.revision){
+      if(JSON.stringify(snapshot)!==JSON.stringify(store.getState().snapshot))throw new ApiClientError('INVALID_RESPONSE','Dữ liệu cùng phiên bản không nhất quán.',undefined,true);
       return;
     }
     update({snapshot});
@@ -42,8 +43,8 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
     return transportFailure(message);
   };
   async function execute(command:LedgerCommand):Promise<SessionCommandResult>{
-    if(state.writeBlocked)return blockedFailure;
-    if(state.busy)return busyFailure;
+    if(store.getState().writeBlocked)return blockedFailure;
+    if(store.getState().busy)return busyFailure;
     update({busy:true,notice:''});
     try{
       const result=await api.execute(command);
@@ -63,7 +64,7 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
     finally{update({busy:false});}
   }
   async function reconcile():Promise<boolean>{
-    if(state.busy||!state.writeBlocked)return false;
+    if(store.getState().busy||!store.getState().writeBlocked)return false;
     update({busy:true,reconciled:false});
     try{
       accept(await api.read());
@@ -77,16 +78,17 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
   function resumeAfterReview(){
     // Only call on explicit user acknowledgment after a successful read.
     // Never automatically replay the previous command, even when absent in the snapshot.
-    if(state.busy||!state.writeBlocked||!state.reconciled)return false;
+    if(store.getState().busy||!store.getState().writeBlocked||!store.getState().reconciled)return false;
     update({writeBlocked:false,reconciled:false,notice:''});
     return true;
   }
   return {
-    getState:()=>state,
-    isBusy:()=>state.busy,
-    subscribe(listener:()=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},
+    store:readStore,
+    getState:store.getState,
+    isBusy:()=>store.getState().busy,
+    subscribe:store.subscribe,
     execute,
-    syncRecurring:()=>state.busy||state.writeBlocked?Promise.resolve(undefined):execute({type:'recurring.sync'}),
+    syncRecurring:()=>store.getState().busy||store.getState().writeBlocked?Promise.resolve(undefined):execute({type:'recurring.sync'}),
     reconcile,
     resumeAfterReview,
   };
