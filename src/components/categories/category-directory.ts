@@ -1,6 +1,6 @@
 import React from 'react';
 import { Utensils, Coffee, Cookie, House, Zap, Wifi, Car, Fuel, ParkingSquare, ShoppingBag, Shirt, Package, Laptop, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, Gift, PawPrint, Wallet, CreditCard, Briefcase, TrendingUp, Coins, Banknote } from 'lucide-react';
-import { initialCategories, siblings, isCategoryActive } from './category-utils';
+import { siblings, isCategoryActive } from './category-utils';
 import type { CategoryRecord, CategoryType } from './category-utils';
 
 import type { CategoryItem, CategoryNode } from '../../shared/business/Selectors';
@@ -22,4 +22,4 @@ export function getCategoryDirectory(categories: CategoryRecord[]) {
   ]);
   return { categories, expenses, incomes, allHistoryCats };
 }
-export const CategoryDirectory = React.createContext(getCategoryDirectory(initialCategories()));
+export const CategoryDirectory = React.createContext(getCategoryDirectory([]));
