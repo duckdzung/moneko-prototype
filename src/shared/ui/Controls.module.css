@@ -38,8 +38,6 @@
   .danger {
     background: var(--mk-danger);
     color: var(--mk-on-danger);
-    border-radius: var(--mk-radius-button);
-    padding: var(--mk-space-12) var(--mk-space-16);
   }
   .iconButton {
     display: inline-flex;

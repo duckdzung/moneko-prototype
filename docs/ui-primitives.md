@@ -4,7 +4,7 @@ Base: b8f670b135515841363cf04aaccceede1b578851. ADR-03 accepted direction. Keep 
 ## Inventory and actual migration
 | Pattern | Shared contract / current owner |
 | --- | --- |
-| Primary, plain, destructive buttons | Button: native button props + typed plain/primary/danger variant, default type button, loading disables and sets aria-busy, preserves supplied label/children. Legacy class hooks retain exact context styles; account and transaction/category/recurring primary actions migrated. |
+| Primary, plain, destructive buttons | Button: native button props + typed plain/primary/danger variant, default type button, loading disables and sets aria-busy, preserves supplied label/children. Legacy class hooks retain exact context styles; danger variant supplies color only while each current confirmation surface owns padding/radius; account and transaction/category/recurring primary actions migrated. |
 | Icon-only actions | IconButton requires aria-label, 44px minimum width/height; account form and adjustment close controls use it; other compact legacy actions remain for targeted migration. |
 | Text/date/amount/textarea | Input, Textarea native props/ref, 44px target and mobile 16px; no formatting/validation in primitive. Account/adjustment, transaction and recurring forms, category name migrated. |
 | Checkbox | Native Checkbox, label owns 44px hit area; account and recurring use existing labelled controls, no custom state. |

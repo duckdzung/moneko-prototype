@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 const selector = 'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex]';
 export function dialogTabStops(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLElement>(selector))
-    .filter(node => node.tabIndex >= 0 && !node.closest('[inert],[hidden]') && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden');
+    .filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[inert],[hidden]') && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden');
 }
 
 export function trapDialogTab(event: KeyboardEvent<HTMLElement>) {
