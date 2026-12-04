@@ -6,10 +6,12 @@ import { AccountForm, AdjustmentForm, AccountActionDialog } from '../accounts/Ac
 import type { PrototypeAccount, AccountInput } from '../accounts/AccountForms';
 import { money, formatDigits, accountGroups, accountTypeLabel, getAccountDirectory, rowKind, rowAccountEffect, calculateBalances, precisionError, safeLedger, summarizeRows, belongsToAccount, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '../accounts/account-utils';
 import type { AccountAction } from '../accounts/account-utils';
-import { initialCategories, categoryMatches, compatibleCategory as categoryTypeMatches, DEFAULT_FEE_CATEGORY_ID, applyCategoryChange, categoryReferences, canUseCategory, resolveFeeCategory } from '../categories/category-utils';
+import { initialCategories, compatibleCategory as categoryTypeMatches, DEFAULT_FEE_CATEGORY_ID, applyCategoryChange, categoryReferences, canUseCategory, resolveFeeCategory } from '../categories/category-utils';
 import type { CategoryChange } from '../categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '../categories/category-directory';
 import type { CategoryItem, CategoryNode } from '../categories/category-directory';
+import { businessDate as localDate, isoDate, validDate, sortTransactions, validateTransaction, validateLedgerUpdate, deleteTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../transactions/transaction-utils';
+import type { TransactionFilter as HistoryFilter } from '../transactions/transaction-utils';
 const nav = [{
   label: 'Tổng quan',
   Icon: LayoutDashboard
@@ -24,6 +26,7 @@ const nav = [{
   Icon: ChartNoAxesCombined
 }];
 const initial: {
+  id: string;
   name: string;
   // Stable account ID (source account for transfers), never a display name.
   account: string;
@@ -38,6 +41,7 @@ const initial: {
   target?: string;
   kind: string;
 }[] = [{
+  id: 'seed-tx-1',
   name: 'Đồ uống',
   kind: 'expense',
   categoryId: 'e012',
@@ -47,6 +51,7 @@ const initial: {
   date: '04/12/2026',
   Icon: Coffee
 }, {
+  id: 'seed-tx-2',
   name: 'Bữa ăn',
   kind: 'expense',
   categoryId: 'e011',
@@ -56,6 +61,7 @@ const initial: {
   date: '04/12/2026',
   Icon: Utensils
 }, {
+  id: 'seed-tx-3',
   name: 'Thời trang',
   kind: 'expense',
   categoryId: 'e041',
@@ -65,6 +71,7 @@ const initial: {
   date: '03/12/2026',
   Icon: ShoppingBag
 }, {
+  id: 'seed-tx-4',
   name: 'Di chuyển',
   kind: 'expense',
   categoryId: 'e03',
@@ -74,6 +81,7 @@ const initial: {
   date: '02/12/2026',
   Icon: Car
 }, {
+  id: 'seed-tx-5',
   name: 'Lương',
   kind: 'income',
   categoryId: 'i011',
@@ -305,17 +313,16 @@ function CategorySelect({
         })}</div></div>}
  </div>;
 }
-const localDate = (offset = 0) => {
-  const now = new Date(Date.now() + offset * 86400000);
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(now);
-};
 type HistoryRow = typeof initial[number];
-const isoDate = (d: string) => d.split('/').reverse().join('-');
+const newTransactionId = () => 'tx-'+crypto.randomUUID();
+function trapDialogTab(e:React.KeyboardEvent<HTMLElement>){
+  if(e.key!=='Tab')return;
+  const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')).filter(n=>n.tabIndex>=0&&n.getClientRects().length>0);
+  if(!nodes.length){e.preventDefault();return;}
+  const first=nodes[0],last=nodes[nodes.length-1];
+  if(e.shiftKey&&(document.activeElement===first||!e.currentTarget.contains(document.activeElement))){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&(document.activeElement===last||!e.currentTarget.contains(document.activeElement))){e.preventDefault();first.focus();}
+}
 function TransactionRow({
   r,
   showDate = false,
@@ -336,21 +343,13 @@ function TransactionRow({
   const contextualTransfer = !!accountId && k === 'transfer';
   const displayAmount = contextualTransfer ? rowAccountEffect(r, accountId!) : r.amount;
   const tone = contextualTransfer ? displayAmount < 0 ? 'red' : 'green' : k === 'income' ? 'green' : k === 'expense' ? 'red' : 'oat';
-  return <button type="button" className="mk-row mk-history-row mk-selectable-row" onClick={() => onSelect?.(r)} aria-label={"Xem chi tiết " + displayName + " " + money(Math.abs(displayAmount))}><span className={'mk-icon ' + (cat?.tone ?? 'oat')}><DisplayIcon size={20} /></span><div className="mk-row-copy"><b>{displayName}</b><small>{cat?.archived ? 'Danh mục đã lưu trữ · ' : ''}{rowAccountLabel(r, accountLabel)}{r.note ? ' · ' + r.note : ''}{showDate ? ' · ' + r.date.slice(0, 5) : ''}</small></div><div className="mk-row-money"><b className={tone === 'oat' ? '' : tone + 'Text'}>{contextualTransfer ? displayAmount < 0 ? '−' : '+' : k === 'expense' ? '−' : k === 'income' ? '+' : k === 'adjustment' ? r.amount < 0 ? '−' : '+' : ''}{money(Math.abs(displayAmount))}</b>{k === 'transfer' && <small>Chuyển khoản</small>}{k === 'adjustment' && <small>Điều chỉnh</small>}</div></button>;
+  return <button type="button" data-transaction-id={r.id} className="mk-row mk-history-row mk-selectable-row" onClick={() => onSelect?.(r)} aria-label={"Xem chi tiết " + displayName + " " + money(Math.abs(displayAmount))}><span className={'mk-icon ' + (cat?.tone ?? 'oat')}><DisplayIcon size={20} /></span><div className="mk-row-copy"><b>{displayName}</b><small>{cat?.archived ? 'Danh mục đã lưu trữ · ' : ''}{rowAccountLabel(r, accountLabel)}{r.note ? ' · ' + r.note : ''}{showDate ? ' · ' + r.date.slice(0, 5) : ''}</small></div><div className="mk-row-money"><b className={tone === 'oat' ? '' : tone + 'Text'}>{contextualTransfer ? displayAmount < 0 ? '−' : '+' : k === 'expense' ? '−' : k === 'income' ? '+' : k === 'adjustment' ? r.amount < 0 ? '−' : '+' : ''}{money(Math.abs(displayAmount))}</b>{k === 'transfer' && <small>Chuyển khoản</small>}{k === 'adjustment' && <small>Điều chỉnh</small>}</div></button>;
 }
 function rowAccountLabel(r: HistoryRow, accountLabel: (id?: string) => string) {
   return rowKind(r) === 'transfer'
     ? accountLabel(r.source) + ' → ' + accountLabel(r.target) + (r.fee ? ' · Phí ' + money(r.fee) : '')
     : accountLabel(r.account);
 }
-type HistoryFilter = {
-  type: string;
-  accounts: string[];
-  category: string;
-  range: boolean;
-  from: string;
-  to: string;
-};
 const emptyFilter = (): HistoryFilter => ({
   type: 'all',
   accounts: [],
@@ -380,15 +379,6 @@ const historyTypes = [{
   label: 'Điều chỉnh',
   Icon: Wallet
 }];
-const feeMatches = (r: HistoryRow, f: HistoryFilter, categories: ReturnType<typeof initialCategories>) => !!r.fee && (!f.accounts.length || f.accounts.includes(r.source ?? r.account)) && categoryMatches(categories, r.feeCategoryId, f.category) && (f.type === 'all' || f.type === 'expense' || f.type === 'transfer');
-function matchesHistory(r: HistoryRow, f: HistoryFilter, categories: ReturnType<typeof initialCategories>) {
-  const k = rowKind(r);
-  if (k === 'transfer') {
-    if (f.type === 'expense' || f.category) return (f.type === 'all' || f.type === 'expense') && feeMatches(r, f, categories);
-    return (f.type === 'all' || f.type === 'transfer') && (!f.accounts.length || f.accounts.includes(r.source ?? '') || f.accounts.includes(r.target ?? ''));
-  }
-  return (f.type === 'all' || f.type === k) && (!f.accounts.length || f.accounts.includes(r.account)) && categoryMatches(categories, r.categoryId, f.category);
-}
 type Rule = {
   id: string;
   kind: string;
@@ -671,7 +661,7 @@ function History({
   const custom = filter.range,
     from = filter.from,
     to = filter.to;
-  const validDraft = !draft.range || !!draft.from && !!draft.to && draft.from <= draft.to;
+  const validDraft = !draft.range || validDate(draft.from) && validDate(draft.to) && draft.from <= draft.to;
   const closeMonth = () => {
     setMonthOpen(false);
     monthButton.current?.focus();
@@ -732,9 +722,7 @@ function History({
       range: false
     }));
   };
-  const valid = !custom || !!from && !!to && from <= to;
-  const within = rows.filter(r => valid && (custom ? isoDate(r.date) >= from && isoDate(r.date) <= to : isoDate(r.date).startsWith(month)));
-  const visible = within.filter(r => normalize(r.note ?? '').includes(normalize(query.trim())) && matchesHistory(r, filter, categories)).sort((a, b) => isoDate(b.date).localeCompare(isoDate(a.date)));
+  const visible = filterTransactions(rows,month,query,filter,categories);
   const { income, expense } = summarizeRows(visible, r => feeMatches(r, filter, categories));
   const days = [...new Set(visible.map(r => r.date))];
   return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => setTab('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} onChange={onRulesChange} onGenerate={onGenerate} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
@@ -816,7 +804,7 @@ function History({
           category: ''
         }))}>{allHistoryCats.find(c => c.id === filter.category)?.path ?? 'Danh mục'}{allHistoryCats.find(c => c.id === filter.category)?.archived ? ' · Đã lưu trữ' : ''}<X size={14} /></button>}<button className="mk-filter-clear" onClick={() => setFilter(emptyFilter())}>Xóa bộ lọc</button></div>}
  <div className="mk-history-count">{visible.length} giao dịch</div>
- <div ref={scrollRef} className="mk-history-scroll" role="region" aria-label="Danh sách giao dịch" tabIndex={0}>{days.length ? days.map(day => <section className="mk-history-day" key={day}><h2>{isoDate(day) === localDate() ? 'Hôm nay, ' : isoDate(day) === localDate(-1) ? 'Hôm qua, ' : ''}{day}</h2><div className="mk-card mk-history-list">{visible.filter(r => r.date === day).map((r, i) => <TransactionRow key={i} r={r} onSelect={onSelect} />)}</div></section>) : <section className="mk-card mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h2>{query || count ? 'Không tìm thấy giao dịch' : 'Chưa có giao dịch trong kỳ'}</h2><p>{query || count ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.' : 'Thêm giao dịch hoặc chọn khoảng thời gian khác.'}</p><button className="mk-primary" onClick={query || count ? () => {
+ <div ref={scrollRef} className="mk-history-scroll" role="region" aria-label="Danh sách giao dịch" tabIndex={0}>{days.length ? days.map(day => <section className="mk-history-day" key={day}><h2>{isoDate(day) === localDate() ? 'Hôm nay, ' : isoDate(day) === localDate(-1) ? 'Hôm qua, ' : ''}{day}</h2><div className="mk-card mk-history-list">{visible.filter(r => r.date === day).map(r => <TransactionRow key={r.id} r={r} onSelect={onSelect} />)}</div></section>) : <section className="mk-card mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h2>{query || count ? 'Không tìm thấy giao dịch' : 'Chưa có giao dịch trong kỳ'}</h2><p>{query || count ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.' : 'Thêm giao dịch hoặc chọn khoảng thời gian khác.'}</p><button className="mk-primary" onClick={query || count ? () => {
             setQuery('');
             setFilter(emptyFilter());
           } : onAdd}>{query || count ? 'Xóa bộ lọc và tìm kiếm' : 'Thêm giao dịch'}</button></section>}</div></>}</div>;
@@ -974,7 +962,7 @@ function AccountDetail({ account, balance, rows, message, onClose, onSelectTrans
         <div className="mk-section"><h2>Lịch sử giao dịch</h2><small>{history.length} giao dịch</small></div>
         {days.length ? days.map(day => <div className="mk-account-history-day" key={day}>
           <h3>{day}</h3>
-          {history.filter(r => r.date === day).map((r, i) => <TransactionRow key={i} r={r} accountId={account.value} onSelect={onSelectTransaction} />)}
+          {history.filter(r => r.date === day).map(r => <TransactionRow key={r.id} r={r} accountId={account.value} onSelect={onSelectTransaction} />)}
         </div>) : <div className="mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h3>Chưa có giao dịch</h3><p>Giao dịch của tài khoản này sẽ xuất hiện tại đây.</p></div>}
       </section>
     </section>
@@ -992,7 +980,7 @@ export const OverviewResponsive = () => {
   const { accountOptions, accountLabel } = getAccountDirectory(accounts);
   const nextAccountSerial = useRef(4);
   const [recent, setRecent] = useState<Record<string, string[]>>({
-    expense: ['e012', 'e011', 'e043'],
+    expense: ['e012', 'e011', 'e041', 'e03'],
     income: ['i011']
   });
   const [fee, setFee] = useState('');
@@ -1009,12 +997,16 @@ export const OverviewResponsive = () => {
     [confirmDelete, setConfirmDelete] = useState(false);
   const formBaseline = useRef('');
   const detailClose = useRef<HTMLButtonElement>(null);
+  const transactionClose = useRef<HTMLButtonElement>(null);
+  const transactionReturnFocus = useRef<HTMLElement|null>(null);
+  const selectTransaction = (r:HistoryRow) => { transactionReturnFocus.current=document.activeElement as HTMLElement;setConfirmDelete(false);setDetail(r); };
   useEffect(() => {
     if (detail) detailClose.current?.focus();
   }, [detail]);
   const [kind, setKind] = useState('expense');
   const [amount, setAmount] = useState('');
   const [account, setAccount] = useState('cash-1');
+  const lastManualAccount = useRef('');
   const [category, setCategory] = useState('');
   const [target, setTarget] = useState('bank-1');
   const [date, setDate] = useState(localDate());
@@ -1070,14 +1062,14 @@ export const OverviewResponsive = () => {
     if (!adjustment || !adjustmentAccount || adjustmentAccount.archived || !Number.isSafeInteger(delta) || delta === 0) return 'Khoản điều chỉnh hoặc tài khoản không hợp lệ.';
     const original = adjustment.original;
     const next: HistoryRow = {
+      id:original?.id??newTransactionId(),
       name: 'Điều chỉnh số dư', kind: 'adjustment', account: adjustmentAccount.value,
       amount: delta, date: original?.date ?? localDate().split('-').reverse().join('/'),
       note: reason, Icon: SlidersHorizontal
     };
-    if (original && !rows.includes(original)) return 'Giao dịch gốc không còn tồn tại.';
-    const updated = original ? rows.map(r => r === original ? next : r) : [next, ...rows];
-    if (!safeLedger(updated, accounts)) return precisionError;
-    setRows(updated.sort((a, b) => isoDate(b.date).localeCompare(isoDate(a.date))));
+    const result=validateLedgerUpdate(rows,next,accounts,original?.id);
+    if(!result.rows)return result.error;
+    setRows(result.rows);
     setAdjustment(null);
     setMessage(original ? 'Đã cập nhật điều chỉnh số dư' : 'Đã điều chỉnh số dư');
   };
@@ -1114,19 +1106,18 @@ export const OverviewResponsive = () => {
   const suggestions = (recent[kind] ?? []).map(id => activeCategories.find(o => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o).slice(0, 3);
   const feeItem = allHistoryCats.find(o => o.id === feeCategory && canUseCategory(categories, feeCategory, 'expense', formMode === 'edit' ? editing?.feeCategoryId : undefined));
   const outgoing = kind === 'income' ? 0 : Number(amount || 0) + (kind === 'transfer' ? Number(fee || 0) : 0);
-  const available = (balances[account] ?? 0) - (editing ? rowAccountEffect(editing, account) : 0);
+  const available = availableBeforeEdit(balances[account] ?? 0,account,editing);
   const insufficient = outgoing > 0 && outgoing > available;
   const fingerprint = () => JSON.stringify([kind, amount, account, category, target, date, note, fee, feeCategory]);
   const populate = (r: HistoryRow, mode: 'edit' | 'duplicate') => {
-    if (!rowAccountsActive(r)) return;
-    const k = rowKind(r),
-      a = r.source ?? r.account,
-      t = r.target ?? (accountOptions.find(o => o.value !== a)?.value ?? ''),
-      cat = mode === 'duplicate' && !canUseCategory(categories,r.categoryId ?? '',k === 'income' ? 'income' : 'expense') ? '' : r.categoryId ?? '',
-      d = mode === 'duplicate' ? localDate() : isoDate(r.date),
-      n = String(Math.abs(r.amount)),
-      charge = String(r.fee || ''),
-      fc = mode === 'edit' ? r.feeCategoryId ?? resolveFeeCategory(categories,feePreference) ?? '' : resolveFeeCategory(categories,r.feeCategoryId ?? feePreference) ?? '';
+    if(mode==='edit'&&!rowAccountsActive(r)||rowKind(r)==='adjustment')return;
+    const k=rowKind(r),copy=duplicateSelection(r,accounts,categories);
+    const a=mode==='duplicate'?copy.account:r.source??r.account;
+    const t=k==='transfer'?(mode==='duplicate'?copy.target:r.target??''):(accountOptions.find(o=>o.value!==a)?.value??'');
+    const cat=mode==='duplicate'?copy.category:r.categoryId??'';
+    const d=mode==='duplicate'?localDate():isoDate(r.date);
+    const n=String(Math.abs(r.amount)),charge=String(r.fee||'');
+    const fc=mode==='edit'?r.feeCategoryId??resolveFeeCategory(categories,feePreference)??'':k==='transfer'&&Number(charge)>0?copy.feeCategory:resolveFeeCategory(categories,feePreference)??'';
     setEditing(mode === 'edit' ? r : null);
     setFormMode(mode);
     setKind(k);
@@ -1139,6 +1130,7 @@ export const OverviewResponsive = () => {
     setFee(charge);
     setFeeCategory(fc);
     setFeeReplacement(!fc || mode === 'edit' && !!r.feeCategoryId && !resolveFeeCategory(categories,r.feeCategoryId));
+    setConfirmDelete(false);
     setError('');
     formBaseline.current = JSON.stringify([k, n, a, cat, t, d, r.note ?? '', charge, fc]);
     setDetail(null);
@@ -1151,6 +1143,7 @@ export const OverviewResponsive = () => {
       n = Number(r.amount),
       fee = r.kind === 'transfer' ? Number(r.fee || 0) : 0;
     const generated: HistoryRow[] = dates.map(d => ({
+      id:newTransactionId(),
       name: ruleName(r, allHistoryCats),
       kind: r.kind,
       account: r.account,
@@ -1165,11 +1158,11 @@ export const OverviewResponsive = () => {
       Icon: r.kind === 'transfer' ? ArrowLeftRight : cat?.Icon ?? Wallet
     }));
     if (!safeLedger([...generated, ...rows], accounts)) return precisionError;
-    setRows(old => [...generated, ...old].sort((a, b) => isoDate(b.date).localeCompare(isoDate(a.date))));
+    setRows(old => sortTransactions([...generated,...old]));
   };
   const removeDetail = () => {
     if (!detail || !rowAccountsActive(detail)) return;
-    setRows(old => old.filter(r => r !== detail));
+    setRows(old => deleteTransaction(old,detail.id));
     setConfirmDelete(false);
     setDetail(null);
     setMessage(rowKind(detail) === 'adjustment' ? 'Đã xóa điều chỉnh số dư' : 'Đã xóa giao dịch mẫu');
@@ -1180,12 +1173,19 @@ export const OverviewResponsive = () => {
     return () => clearTimeout(timer);
   }, [message]);
   useEffect(() => {
-    if (dialog && window.matchMedia('(min-width:1024px)').matches) amountRef.current?.focus();
+    if(dialog){if(window.matchMedia('(min-width:1024px)').matches)amountRef.current?.focus();else transactionClose.current?.focus();}
   }, [dialog]);
-  const openTransaction = (initialKind = 'expense', sourceId = account) => {
+  useEffect(()=>{
+    if(dialog||detail||adjustment||!transactionReturnFocus.current)return;
+    const trigger=transactionReturnFocus.current;transactionReturnFocus.current=null;
+    if(trigger.isConnected)trigger.focus({preventScroll:true});
+    else document.querySelector<HTMLElement>('.mk-history-scroll')?.focus({preventScroll:true});
+  },[dialog,detail,adjustment]);
+  const openTransaction = (initialKind = 'expense', sourceId = defaultAccount(accounts,lastManualAccount.current)) => {
     if (!accountOptions.length) { show('Tài khoản'); setMessage('Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.'); return; }
     if (initialKind === 'transfer' && accountOptions.length < 2) { setMessage('Chuyển tiền cần ít nhất 2 tài khoản hoạt động.'); return; }
-    sourceId = isActiveAccount(sourceId) ? sourceId : accountOptions[0].value;
+    transactionReturnFocus.current=document.activeElement as HTMLElement;
+    sourceId = isActiveAccount(sourceId) ? sourceId : defaultAccount(accounts,lastManualAccount.current);
     const nextTarget = target === sourceId || !isActiveAccount(target) ? accountOptions.find(a => a.value !== sourceId)?.value ?? '' : target;
     const today = localDate();
     setEditing(null);
@@ -1217,16 +1217,13 @@ export const OverviewResponsive = () => {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (savingRef.current) return;
-    if (editing && !rowAccountsActive(editing)) { setError('Khôi phục tài khoản liên quan trước khi chỉnh sửa.'); return; }
-    const n = Number(amount);
-    const charge = kind === 'transfer' ? Number(fee || 0) : 0;
-    const selectedCategory = allHistoryCats.find(o => o.id === category && canUseCategory(categories, category, kind === 'income' ? 'income' : 'expense', formMode === 'edit' && editing && rowKind(editing) === kind ? editing.categoryId : undefined));
-    if (!Number.isSafeInteger(n) || n <= 0 || !date || !accountOptions.some(a => a.value === account) || kind !== 'transfer' && !selectedCategory || kind === 'transfer' && (!accountOptions.some(a => a.value === target) || account === target || !Number.isSafeInteger(charge) || charge < 0 || !Number.isSafeInteger(n + charge) || charge > 0 && !feeItem)) {
-      setError('Kiểm tra số tiền, ngày và danh mục hoặc tài khoản đích.');
-      return;
-    }
+    const reason=validateTransaction({kind,amount,account,target,category,date,fee,feeCategory},accounts,categories,editing??undefined);
+    if(reason){setError(reason);return;}
+    const n=Number(amount),charge=kind==='transfer'?Number(fee||0):0;
+    const selectedCategory=allHistoryCats.find(o=>o.id===category);
     const a = kind === 'expense' ? -n : kind === 'income' ? n : -charge;
     const newRow: HistoryRow = {
+      id:editing?.id??newTransactionId(),
       name: kind === 'transfer' ? 'Chuyển khoản' : selectedCategory!.value,
       categoryId: kind === 'transfer' ? undefined : selectedCategory!.id,
       note,
@@ -1240,13 +1237,14 @@ export const OverviewResponsive = () => {
       date: date.split('-').reverse().join('/'),
       Icon: kind === 'transfer' ? ArrowLeftRight : selectedCategory!.Icon
     };
-    const nextRows = [newRow, ...rows.filter(r => r !== editing)];
-    if (!safeLedger(nextRows, accounts)) { setError(precisionError); return; }
+    const result=validateLedgerUpdate(rows,newRow,accounts,editing?.id);
+    if(!result.rows){setError(result.error);return;}
     savingRef.current = true;
     setSaving(true);
     if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && feeReplacement) setFeePreference(feeCategory);
-    if (kind !== 'transfer') setRecent(old => ({ ...old, [kind]: [category, ...(old[kind] ?? []).filter(id => id !== category)] }));
-    setRows(nextRows.sort((x, y) => isoDate(y.date).localeCompare(isoDate(x.date))));
+    lastManualAccount.current=account;
+    if(kind!=='transfer'&&formMode!=='edit')setRecent(old=>({...old,[kind]:recentCategoryIds(old[kind]??[],category)}));
+    setRows(result.rows);
     setTimeout(() => {
       savingRef.current = false;
       setSaving(false);
@@ -1259,7 +1257,7 @@ export const OverviewResponsive = () => {
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><div className="mk"><aside className="mk-side"><Logo /><p className="mk-tag">Money made simple.</p><nav>{nav.map(({
           label,
           Icon
-        }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={20} />{label}</button>)}</nav><button className={"mk-settings" + (view === "Cài đặt" || view === "Danh mục" ? " active" : "")} onClick={() => show('Cài đặt')}><Settings size={20} />Cài đặt</button></aside><main className={"mk-main " + (view === "Giao dịch" ? "mk-history-main" : view === "Tài khoản" ? "mk-accounts-main" : "mk-overview-main")}><header><div><div className="mk-mobile"><Logo /><button aria-label="Cài đặt" onClick={() => show('Cài đặt')}><Settings size={24} /></button></div><h1>{['Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(view) ? view : 'Tổng quan'}</h1><p>{view === 'Giao dịch' ? 'Theo dõi và tra cứu các khoản thu chi của bạn.' : view === 'Tài khoản' ? 'Quản lý tiền và số dư theo từng tài khoản.' : view === 'Cài đặt' ? 'Quản lý tùy chọn của bạn.' : view === 'Danh mục' ? 'Tùy chỉnh danh mục thu nhập và chi tiêu.' : 'Tháng ' + Number(currentMonthNumber) + ', ' + currentYear + ' · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.'}</p></div><button className="mk-primary mk-desktop" onClick={open}><Plus size={20} />Thêm giao dịch</button></header>{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={setDetail} rules={rules} onRulesChange={setRules} onGenerate={generateRecurring} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <><section className="mk-summary"><button className="mk-balance" onClick={() => show('Tài khoản')}><div className="mk-eyebrow"><Wallet size={20} />Tổng số dư<ChevronRight size={20} /></div><div className="mk-balance-brand"><div className="mk-balance-data"><strong>{money(totalBalance)}</strong><span>{accountOptions.length} tài khoản · Số dư hiện tại</span></div><NekoMascot mood="calm" className="mk-neko-balance" /></div></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon green"><ArrowDownLeft size={20} /></span>Thu nhập</div><strong className="greenText">{money(monthlySummary.income)}</strong><span>Tháng này</span></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon red"><ArrowUpRight size={20} /></span>Chi tiêu</div><strong className="redText">{money(monthlySummary.expense)}</strong><span>Tháng này</span></button></section><div className="mk-details"><section className="mk-card"><div className="mk-section"><h2>Ngân sách</h2><button onClick={() => show('Phân tích')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">Dữ liệu ngân sách minh họa · Chưa đồng bộ giao dịch</p>{[{
+        }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={20} />{label}</button>)}</nav><button className={"mk-settings" + (view === "Cài đặt" || view === "Danh mục" ? " active" : "")} onClick={() => show('Cài đặt')}><Settings size={20} />Cài đặt</button></aside><main className={"mk-main " + (view === "Giao dịch" ? "mk-history-main" : view === "Tài khoản" ? "mk-accounts-main" : "mk-overview-main")}><header><div><div className="mk-mobile"><Logo /><button aria-label="Cài đặt" onClick={() => show('Cài đặt')}><Settings size={24} /></button></div><h1>{['Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(view) ? view : 'Tổng quan'}</h1><p>{view === 'Giao dịch' ? 'Theo dõi và tra cứu các khoản thu chi của bạn.' : view === 'Tài khoản' ? 'Quản lý tiền và số dư theo từng tài khoản.' : view === 'Cài đặt' ? 'Quản lý tùy chọn của bạn.' : view === 'Danh mục' ? 'Tùy chỉnh danh mục thu nhập và chi tiêu.' : 'Tháng ' + Number(currentMonthNumber) + ', ' + currentYear + ' · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.'}</p></div><button className="mk-primary mk-desktop" onClick={open}><Plus size={20} />Thêm giao dịch</button></header>{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRulesChange={setRules} onGenerate={generateRecurring} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <><section className="mk-summary"><button className="mk-balance" onClick={() => show('Tài khoản')}><div className="mk-eyebrow"><Wallet size={20} />Tổng số dư<ChevronRight size={20} /></div><div className="mk-balance-brand"><div className="mk-balance-data"><strong>{money(totalBalance)}</strong><span>{accountOptions.length} tài khoản · Số dư hiện tại</span></div><NekoMascot mood="calm" className="mk-neko-balance" /></div></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon green"><ArrowDownLeft size={20} /></span>Thu nhập</div><strong className="greenText">{money(monthlySummary.income)}</strong><span>Tháng này</span></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon red"><ArrowUpRight size={20} /></span>Chi tiêu</div><strong className="redText">{money(monthlySummary.expense)}</strong><span>Tháng này</span></button></section><div className="mk-details"><section className="mk-card"><div className="mk-section"><h2>Ngân sách</h2><button onClick={() => show('Phân tích')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">Dữ liệu ngân sách minh họa · Chưa đồng bộ giao dịch</p>{[{
               name: 'Mua sắm',
               used: 1800000,
               max: 1500000,
@@ -1285,32 +1283,33 @@ export const OverviewResponsive = () => {
               return <div className="mk-budget" key={name}><div className="mk-budgetTop"><span className={'mk-icon ' + tone}><Icon size={20} /></span><div><b>{name}</b><small>{p > 100 ? 'Vượt hạn mức' : p === 100 ? 'Đạt hạn mức' : p >= 80 ? 'Sắp đạt hạn mức' : 'Trong hạn mức'}</small></div><b className={tone + 'Text'}>{p}%</b></div><div className="mk-track" role="progressbar" aria-label={name} aria-valuenow={Math.min(p, 100)} aria-valuemax={100} aria-valuemin={0}><span className={tone} style={{
                     width: Math.min(p, 100) + '%'
                   }} /></div><div className="mk-budgetBottom"><span>{money(used)} / {money(max)}</span><span>{p > 100 ? 'Vượt' : 'Còn'} {money(Math.abs(max - used))}</span></div></div>;
-            })}</section><section className="mk-card mk-recent-card"><div className="mk-section"><h2>Giao dịch gần đây</h2><button onClick={() => show('Giao dịch')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">5 giao dịch mới nhất</p><div className="mk-overview-scroll" role="region" aria-label="Giao dịch gần đây" tabIndex={0}>{rows.slice(0, 5).map((r, i) => <TransactionRow key={i} r={r} showDate onSelect={setDetail} />)}</div></section></div></>}<footer>moneko · Dữ liệu minh họa</footer></main><nav className="mk-bottom">{nav.slice(0, 2).map(({
+            })}</section><section className="mk-card mk-recent-card"><div className="mk-section"><h2>Giao dịch gần đây</h2><button onClick={() => show('Giao dịch')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">5 giao dịch mới nhất</p><div className="mk-overview-scroll" role="region" aria-label="Giao dịch gần đây" tabIndex={0}>{rows.slice(0, 5).map(r => <TransactionRow key={r.id} r={r} showDate onSelect={selectTransaction} />)}</div></section></div></>}<footer>moneko · Dữ liệu minh họa</footer></main><nav className="mk-bottom">{nav.slice(0, 2).map(({
         label,
         Icon
       }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={24} /><span>{label}</span></button>)}<button className="mk-add" aria-label="Thêm giao dịch" onClick={open}><Plus size={26} /></button>{nav.slice(2).map(({
         label,
         Icon
-      }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={24} /><span>{label}</span></button>)}</nav>{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={r => { setConfirmDelete(false); setDetail(r); }} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
+      }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={24} /><span>{label}</span></button>)}</nav>{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
       setConfirmDelete(false);
       setDetail(null);
     }}><section className="mk-detail-panel" role="dialog" aria-modal="true" aria-label="Chi tiết giao dịch" onClick={e => e.stopPropagation()} onKeyDown={e => {
+        trapDialogTab(e);
         if (e.key === 'Escape') {
           if (confirmDelete) setConfirmDelete(false);else setDetail(null);
         }
       }}><div className="mk-section"><h2>Chi tiết giao dịch</h2><button ref={detailClose} aria-label="Đóng chi tiết" onClick={() => {
             setConfirmDelete(false);
             setDetail(null);
-          }}><X size={24} /></button></div><div className="mk-detail-hero"><span className={'mk-icon ' + (allHistoryCats.find(c => c.id === detail.categoryId)?.tone ?? 'oat')}><DetailIcon size={28} /></span><span>{historyTypes.find(t => t.id === rowKind(detail))?.label}</span><strong className={rowKind(detail) === 'expense' ? 'redText' : rowKind(detail) === 'income' ? 'greenText' : ''}>{rowKind(detail) === 'expense' ? '−' : rowKind(detail) === 'income' ? '+' : rowKind(detail) === 'adjustment' ? detail.amount < 0 ? '−' : '+' : ''}{money(Math.abs(detail.amount))}</strong></div><dl className="mk-detail-fields">{rowKind(detail) === 'transfer' ? <><dt>Tài khoản nguồn</dt><dd>{accountLabel(detail.source)}</dd><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí chuyển tiền</dt><dd>{money(detail.fee ?? 0)}</dd>{!!detail.fee && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.path ?? '—'}{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{rowKind(detail) !== 'adjustment' && <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.categoryId)?.path ?? detail.name}{allHistoryCats.find(c => c.id === detail.categoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</>}<dt>Ngày giao dịch</dt><dd>{detail.date}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl>{!rowAccountsActive(detail) ? <p className="mk-warning"><Archive size={18} />Giao dịch chỉ đọc. Khôi phục tất cả tài khoản liên quan trước khi chỉnh sửa, sao chép hoặc xóa.</p> : confirmDelete ? <div className="mk-delete-confirm" role="alert"><h3>Xóa giao dịch này?</h3><p>{rowKind(detail) === 'adjustment' ? 'Khoản chênh lệch sẽ được hoàn tác khỏi số dư. Không ảnh hưởng thu chi hoặc ngân sách. Không thể hoàn tác thao tác xóa.' : 'Số dư và tổng thu chi sẽ được tính lại. Không thể hoàn tác.'}</p><div className="mk-detail-actions"><button onClick={() => setConfirmDelete(false)}>Hủy</button><button className="mk-delete-button" onClick={removeDetail}>Xác nhận xóa</button></div></div> : <div className="mk-detail-actions"><button className="mk-primary" onClick={() => rowKind(detail) === 'adjustment' ? openAdjustment(detail.account, detail) : populate(detail, 'edit')}><Pencil size={18} /> Chỉnh sửa</button>{rowKind(detail) !== 'adjustment' && <button onClick={() => populate(detail, 'duplicate')}><Copy size={18} /> Sao chép</button>}<button className="mk-detail-delete" onClick={() => setConfirmDelete(true)}><Trash2 size={18} /> Xóa giao dịch</button></div>}</section></div>}{dialog && <div className="mk-overlay" onClick={close}><form className="mk-dialog" role="dialog" aria-modal="true" aria-labelledby="mk-title" onClick={e => e.stopPropagation()} onSubmit={save} onKeyDown={e => {
+          }}><X size={24} /></button></div><div className="mk-detail-hero"><span className={'mk-icon ' + (allHistoryCats.find(c => c.id === detail.categoryId)?.tone ?? 'oat')}><DetailIcon size={28} /></span><span>{historyTypes.find(t => t.id === rowKind(detail))?.label}</span><strong className={rowKind(detail) === 'expense' ? 'redText' : rowKind(detail) === 'income' ? 'greenText' : ''}>{rowKind(detail) === 'expense' ? '−' : rowKind(detail) === 'income' ? '+' : rowKind(detail) === 'adjustment' ? detail.amount < 0 ? '−' : '+' : ''}{money(Math.abs(detail.amount))}</strong></div><dl className="mk-detail-fields">{rowKind(detail) === 'transfer' ? <><dt>Tài khoản nguồn</dt><dd>{accountLabel(detail.source)}</dd><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí chuyển tiền</dt><dd>{money(detail.fee ?? 0)}</dd>{!!detail.fee && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.path ?? '—'}{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{rowKind(detail) !== 'adjustment' && <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.categoryId)?.path ?? detail.name}{allHistoryCats.find(c => c.id === detail.categoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</>}<dt>Ngày giao dịch</dt><dd>{detail.date}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl>{!rowAccountsActive(detail) ? <><p className="mk-warning"><Archive size={18} />Giao dịch chỉ đọc. Khôi phục tất cả tài khoản liên quan trước khi chỉnh sửa hoặc xóa.</p>{rowKind(detail)!=='adjustment'&&<div className="mk-detail-actions"><button disabled={!accountOptions.length||rowKind(detail)==='transfer'&&accountOptions.length<2} onClick={()=>populate(detail,'duplicate')}><Copy size={18}/>Sao chép</button><small>Chọn lại tài khoản đang hoạt động trong bản sao.</small></div>}</> : confirmDelete ? <div className="mk-delete-confirm" role="alert"><h3>Xóa giao dịch này?</h3><p>{rowKind(detail) === 'adjustment' ? 'Khoản chênh lệch sẽ được hoàn tác khỏi số dư. Không ảnh hưởng thu chi hoặc ngân sách. Không thể hoàn tác thao tác xóa.' : 'Số dư và tổng thu chi sẽ được tính lại. Không thể hoàn tác.'}</p><div className="mk-detail-actions"><button onClick={() => setConfirmDelete(false)}>Hủy</button><button className="mk-delete-button" onClick={removeDetail}>Xác nhận xóa</button></div></div> : <div className="mk-detail-actions"><button className="mk-primary" onClick={() => rowKind(detail) === 'adjustment' ? openAdjustment(detail.account, detail) : populate(detail, 'edit')}><Pencil size={18} /> Chỉnh sửa</button>{rowKind(detail) !== 'adjustment' && <button onClick={() => populate(detail, 'duplicate')}><Copy size={18} /> Sao chép</button>}<button className="mk-detail-delete" onClick={() => setConfirmDelete(true)}><Trash2 size={18} /> Xóa giao dịch</button></div>}</section></div>}{dialog && <div className="mk-overlay" onClick={close}><form className="mk-dialog" role="dialog" aria-modal="true" aria-labelledby="mk-title" onClick={e => e.stopPropagation()} onSubmit={save} onKeyDown={e => {
+        trapDialogTab(e);
         if (e.key === 'Escape') close();
-      }}><div className="mk-section"><h2 id="mk-title">{formMode === "edit" ? "Chỉnh sửa giao dịch" : formMode === "duplicate" ? "Sao chép giao dịch" : "Thêm giao dịch"}</h2><button type="button" aria-label="Đóng" onClick={close}><X /></button></div><div className="mk-types">{[['expense', 'Chi tiêu'], ['income', 'Thu nhập'], ['transfer', 'Chuyển khoản']].filter(([v]) => formMode !== 'edit' || (rowKind(editing!) === 'transfer' ? v === 'transfer' : v !== 'transfer')).map(([v, l]) => <button type="button" className={kind === v ? 'active' : ''} disabled={v === 'transfer' && accountOptions.length < 2} onClick={() => {
-            setKind(v);
-            setCategory('');
+      }}><div className="mk-section"><h2 id="mk-title">{formMode === "edit" ? "Chỉnh sửa giao dịch" : formMode === "duplicate" ? "Sao chép giao dịch" : "Thêm giao dịch"}</h2><button ref={transactionClose} type="button" aria-label="Đóng" onClick={close}><X /></button></div><div className="mk-types">{[['expense', 'Chi tiêu'], ['income', 'Thu nhập'], ['transfer', 'Chuyển khoản']].filter(([v]) => formMode !== 'edit' || (rowKind(editing!) === 'transfer' ? v === 'transfer' : v !== 'transfer')).map(([v, l]) => <button type="button" className={kind === v ? 'active' : ''} disabled={v === 'transfer' && accountOptions.length < 2} onClick={() => {
+            if(v!==kind){setKind(v);setCategory('');setError('');}
           }} key={v}>{l}</button>)}</div>{accountOptions.length < 2 && <small>Chuyển khoản cần ít nhất 2 tài khoản hoạt động.</small>}<label className="mk-amount-box">Số tiền<div className={'mk-amount-field ' + (kind === 'expense' ? 'redText' : kind === 'income' ? 'greenText' : '')}><input ref={amountRef} aria-label="Số tiền" value={formatDigits(amount)} onChange={e => {
               setAmount(e.target.value.replace(/\D/g, ''));
               setError('');
             }} onFocus={e => e.target.select()} inputMode="numeric" placeholder="0" maxLength={21} /><span>₫</span></div>{error && (!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) && <small className="redText">Nhập số tiền nguyên lớn hơn 0.</small>}</label><MonekoSelect label={kind === 'transfer' ? 'Tài khoản nguồn' : 'Tài khoản'} value={account} options={accountOptions} onChange={v => {
           setAccount(v);
-          if (v === target) setTarget((accountOptions.find(o => o.value !== v)?.value ?? ''));
-        }} />{kind === 'transfer' ? <><MonekoSelect label="Tài khoản đích" value={target} options={accountOptions.filter(o => o.value !== account)} onChange={setTarget} /><label>Phí chuyển tiền (không bắt buộc)<input inputMode="numeric" placeholder="0 ₫" value={formatDigits(fee)} onChange={e => setFee(e.target.value.replace(/\D/g, ''))} /></label>{Number(fee) > 0 && <div className="mk-fee-info">{feeItem && !feeReplacement ? <span>Danh mục phí: {feeItem.path}{feeItem.archived ? ' · Đã lưu trữ' : ''}</span> : <CategorySelect label="Danh mục phí" retainedId={formMode === 'edit' ? editing?.feeCategoryId : undefined} value={feeCategory} groups={expenses} onChange={setFeeCategory} />}<b>Tổng tiền trừ nguồn: {money(Number(amount || 0) + Number(fee))}</b></div>}</> : <><CategorySelect retainedId={formMode === 'edit' && editing && rowKind(editing) === kind ? editing.categoryId : undefined} key={kind} value={category} groups={kind === 'income' ? incomes : expenses} onChange={setCategory} />{suggestions.length > 0 && <div className="mk-recent"><div className="mk-recent-label">Sử dụng gần đây</div><div className="mk-recent-grid">{suggestions.map(o => <button key={o.id} type="button" aria-pressed={category === o.id} className={'mk-recent-item ' + (category === o.id ? 'chosen' : '')} onClick={() => setCategory(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><b>{o.value}</b>{o.path !== o.value && <small>{o.path.split(' / ')[0]}</small>}{category === o.id && <Check size={14} className="mk-recent-check" />}</button>)}</div></div>}</>}{insufficient && <div className="mk-warning" role="status"><Info size={18} /><span>Số dư hiện tại {money(available)}. Giao dịch có thể làm số dư âm, bạn vẫn có thể lưu.</span></div>}<label>Ngày giao dịch<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label><div className="mk-quick-date">{[[0, 'Hôm nay'], [-1, 'Hôm qua']].map(([d, l]) => <button type="button" key={l} className={date === localDate(Number(d)) ? 'chosen' : ''} onClick={() => setDate(localDate(Number(d)))}>{l}</button>)}</div><label>Ghi chú (không bắt buộc)<textarea value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Lưu giao dịch"}</button></form></div>}</div></AccountDirectory.Provider></CategoryDirectory.Provider>;
+          if (v === target) setTarget(formMode==='duplicate'?'':(accountOptions.find(o=>o.value!==v)?.value??''));
+        }} />{kind === 'transfer' ? <><MonekoSelect label="Tài khoản đích" value={target} options={accountOptions.filter(o => o.value !== account)} onChange={setTarget} /><label>Phí chuyển tiền (không bắt buộc)<input inputMode="numeric" placeholder="0 ₫" value={formatDigits(fee)} onChange={e => setFee(e.target.value.replace(/\D/g, ''))} /></label>{Number(fee) > 0 && <div className="mk-fee-info">{feeItem && !feeReplacement ? <span>Danh mục phí: {feeItem.path}{feeItem.archived ? ' · Đã lưu trữ' : ''}</span> : <CategorySelect label="Danh mục phí" retainedId={formMode === 'edit' ? editing?.feeCategoryId : undefined} value={feeCategory} groups={expenses} onChange={setFeeCategory} />}<b>Tổng tiền trừ nguồn: {money(Number(amount || 0) + Number(fee))}</b></div>}</> : <><CategorySelect retainedId={formMode === 'edit' && editing && rowKind(editing) === kind ? editing.categoryId : undefined} key={kind} value={category} groups={kind === 'income' ? incomes : expenses} onChange={setCategory} />{formMode==='create'&&suggestions.length > 0 && <div className="mk-recent"><div className="mk-recent-label">Sử dụng gần đây</div><div className="mk-recent-grid">{suggestions.map(o => <button key={o.id} type="button" aria-pressed={category === o.id} className={'mk-recent-item ' + (category === o.id ? 'chosen' : '')} onClick={() => setCategory(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><b>{o.value}</b>{o.path !== o.value && <small>{o.path.split(' / ')[0]}</small>}{category === o.id && <Check size={14} className="mk-recent-check" />}</button>)}</div></div>}</>}{insufficient && <div className="mk-warning" role="status"><Info size={18} /><span>Số dư hiện tại {money(available)}. Giao dịch có thể làm số dư âm, bạn vẫn có thể lưu.</span></div>}<label>Ngày giao dịch<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label><div className="mk-quick-date">{[[0, 'Hôm nay'], [-1, 'Hôm qua']].map(([d, l]) => <button type="button" key={l} className={date === localDate(Number(d)) ? 'chosen' : ''} onClick={() => setDate(localDate(Number(d)))}>{l}</button>)}</div><label>Ghi chú (không bắt buộc)<textarea value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Lưu giao dịch"}</button></form></div>}</div></AccountDirectory.Provider></CategoryDirectory.Provider>;
 };
