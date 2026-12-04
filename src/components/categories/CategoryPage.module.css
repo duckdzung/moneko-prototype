@@ -1,0 +1,17 @@
+/* Owned by SettingsEntry and CategoryManagement; no global selectors. */
+@layer components {
+  .page {
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
+    display: grid;
+    gap: var(--mk-space-16);
+    min-width: 0;
+  }
+
+  @media (max-width: 767px) {
+    .page {
+      gap: var(--mk-space-12);
+    }
+  }
+}
