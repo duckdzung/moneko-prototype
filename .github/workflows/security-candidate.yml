@@ -61,6 +61,9 @@ jobs:
       - name: Product browser regression
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: npm --prefix tests/e2e test
+      - name: Require zero reported advisories in candidate audit
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("security-candidate-evidence/candidate-audit-summary.json","utf8"));if(a.exit!==0||a.unique.length!==0)process.exit(1)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

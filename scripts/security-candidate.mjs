@@ -2,7 +2,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
-import semver from 'semver';
 if(process.env.CI!=='true'||process.env.DUC23_DISPOSABLE!=='1')throw Error('Run only in isolated CI checkout');
 const evidence=path.resolve('security-candidate-evidence');
 fs.mkdirSync(evidence,{recursive:true});
@@ -40,15 +39,9 @@ for(const name of remove){
 save('removed-root-references.json',refs);
 // Keep toolchain majors and TypeScript/React/MSW/Axios/Zod/Zustand unchanged. Exact
 // candidate root versions selected from registry and recorded; no silent fallback.
-const choose=(name,major)=>{
-  const versions=JSON.parse(execFileSync('npm',['view',name,'versions','--json'],{encoding:'utf8',maxBuffer:8*1024*1024}));
-  const version=versions.filter(v=>semver.valid(v)&&!semver.prerelease(v)&&semver.major(v)===major).sort(semver.rcompare)[0];
-  if(!version)throw Error('No supported-major candidate '+name);
-  return version;
-};
-const rootUpgrades={'vite':'6.4.4','eslint':choose('eslint',9),'@eslint/js':choose('@eslint/js',9),'typescript-eslint':choose('typescript-eslint',8),'@vitejs/plugin-react':choose('@vitejs/plugin-react',4)};
+const rootUpgrades={'vite':'6.4.5','eslint':'9.39.5','@eslint/js':'9.39.5','typescript-eslint':'8.74.0','@vitejs/plugin-react':'4.7.0'};
 for(const [name,version] of Object.entries(rootUpgrades))manifest.devDependencies[name]=version;
-save('candidate-root-decisions.json',{remove,rootUpgrades,reason:'Unused legacy export roots; Vite patched 6.x and same-major toolchain candidates; refresh only known-vulnerable locked entries. No adoption.'});
+save('candidate-root-decisions.json',{remove,rootUpgrades,reason:'Unused legacy export roots; Vite 6.4.5 addresses residual GHSA-8g5g-mxqh-grgj; exact tested same-major toolchain candidates; refresh only known-vulnerable locked entries. No adoption.'});
 fs.writeFileSync('package.json',JSON.stringify(manifest,null,2)+'\n');
 // Remove only resolution blocks whose package/version appear in verified audit findings;
 // Yarn resolves remaining ranges without cross-major overrides. No manual integrity hashes.
