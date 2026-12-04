@@ -3,8 +3,8 @@ import { Utensils, Coffee, Cookie, House, Zap, Wifi, Car, Fuel, ParkingSquare, S
 import { initialCategories, siblings, isCategoryActive } from './category-utils';
 import type { CategoryRecord, CategoryType } from './category-utils';
 
-export type CategoryItem = { id: string; value: string; Icon: typeof Wallet; tone: string; archived?: boolean; type: CategoryType };
-export type CategoryNode = CategoryItem & { children?: CategoryItem[] };
+import type { CategoryItem, CategoryNode } from '../../shared/business/Selectors';
+export type { CategoryItem, CategoryNode } from '../../shared/business/Selectors';
 export const categoryIcons: Record<string, typeof Wallet> = { Utensils, Coffee, Cookie, House, Zap, Wifi, Car, Fuel, ParkingSquare, ShoppingBag, Shirt, Package, Laptop, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, Gift, PawPrint, Wallet, CreditCard, Briefcase, TrendingUp, Coins, Banknote };
 
 export function getCategoryDirectory(categories: CategoryRecord[]) {

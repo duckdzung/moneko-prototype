@@ -2,7 +2,10 @@ import React, { useState, useRef, useId } from 'react';
 import { Banknote, Landmark, Smartphone, Wallet, CreditCard, Coins, Briefcase, Gift, TrendingUp, House, X, Info, Check } from 'lucide-react';
 import { Button, IconButton, Input, Textarea, Checkbox, Alert } from '../../shared/ui/Controls';
 import { DialogSurface } from '../../shared/ui/DialogSurface';
-import { accountGroups, accountTypeLabel, formatDigits, money, adjustmentPreview } from './account-utils';
+import { AmountInput } from '../../shared/business/AmountInput';
+import { money, signedMoney } from '../../shared/business/money';
+import { allowDiscard } from '../../shared/business/discard';
+import { accountGroups, accountTypeLabel, adjustmentPreview } from './account-utils';
 import type { AccountRecord, AccountType, AccountAction } from './account-utils';
 
 export type PrototypeAccount = AccountRecord & { Icon: typeof Wallet; tone: string; note: string };
@@ -43,7 +46,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
   const [error, setError] = useState('');
   const patch = (change: Partial<typeof draft>) => { setDraft(old => ({ ...old, ...change })); setError(''); };
   const close = () => {
-    if (JSON.stringify(draft) !== original.current && !window.confirm('Bỏ thay đổi chưa lưu?')) return;
+    if (!allowDiscard(JSON.stringify(draft), original.current)) return;
     onClose();
   };
   const amount = Number(draft.amount || '0');
@@ -67,7 +70,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
         const type = group.type as AccountType;
         patch(existing ? { type } : { type, ...accountDefaults[type] });
       }}>{group.label}</Button>)}</div></fieldset>
-      <label>Số dư ban đầu<div className="mk-account-opening"><Input aria-label="Số dư ban đầu" inputMode="numeric" value={formatDigits(draft.amount)} disabled={openingLocked} onChange={e => patch({ amount: e.target.value.replace(/\D/g, '').slice(0, 16) })} placeholder="0" /><span>₫</span></div></label>
+      <label>Số dư ban đầu<div className="mk-account-opening"><AmountInput aria-label="Số dư ban đầu" digits={draft.amount} digitLimit={16} disabled={openingLocked} onDigitsChange={amount => patch({ amount })} placeholder="0" /><span>₫</span></div></label>
       <label className="mk-account-negative"><Checkbox  checked={draft.negative} disabled={openingLocked} onChange={e => patch({ negative: e.target.checked })} />Số dư âm</label>
       {openingLocked && <p className="mk-account-lock"><Info size={16} />Tài khoản đã có giao dịch. Dùng Điều chỉnh số dư nếu cần sửa số dư thực tế.</p>}
       <fieldset className="mk-account-picker"><legend>Biểu tượng</legend><div className="mk-account-icon-choices">{accountIconChoices.map((choice, index) => <Button type="button" key={choice.label} title={choice.label} aria-label={choice.label} aria-pressed={draft.iconIndex === index} className={draft.iconIndex === index ? 'chosen' : ''} onClick={() => patch({ iconIndex: index })}><choice.Icon size={22} /></Button>)}</div><small>{accountIconChoices[draft.iconIndex].label}</small></fieldset>
@@ -79,7 +82,6 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
 }
 
 
-const signedMoney = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + money(Math.abs(value));
 
 export function AdjustmentForm({ account, balance, original, accountLabel, onClose, onSave }: {
   account: PrototypeAccount;
@@ -105,7 +107,7 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
   const canSave = valid && delta !== 0 && changed;
   const close = () => {
     if (saving.current) return;
-    if (JSON.stringify([digits, negative, note]) !== initial.current && !window.confirm('Bỏ thay đổi chưa lưu?')) return;
+    if (!allowDiscard(JSON.stringify([digits, negative, note]), initial.current)) return;
     onClose();
   };
   const submit = (e: React.FormEvent) => {
@@ -120,7 +122,7 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
       <div className="mk-section"><h2 id={titleId}>{original ? 'Chỉnh sửa điều chỉnh' : 'Điều chỉnh số dư'}</h2><IconButton type="button" ref={closeRef} aria-label="Đóng" onClick={close}><X size={24} /></IconButton></div>
       <div className="mk-adjustment-account"><span className={'mk-icon ' + account.tone}><account.Icon size={22} /></span><div><b>{accountLabel(account.value)}</b><small>Số dư hiện tại</small><strong>{money(balance)}</strong></div></div>
       <div className="mk-warning"><Info size={18} /><span>{original ? 'Thay đổi khoản điều chỉnh cũ sẽ tính lại số dư hiện tại, không sửa các giao dịch khác.' : 'Hãy kiểm tra giao dịch bị thiếu hoặc nhập trùng trước khi điều chỉnh số dư.'}</span></div>
-      <label>{original ? 'Khoản điều chỉnh' : 'Số dư thực tế'}<div className="mk-account-opening"><Input aria-label={original ? 'Khoản điều chỉnh' : 'Số dư thực tế'} inputMode="numeric" value={formatDigits(digits)} onChange={e => { setDigits(e.target.value.replace(/\D/g, '').slice(0, 16)); setError(''); }} placeholder="0" /><span>₫</span></div></label>
+      <label>{original ? 'Khoản điều chỉnh' : 'Số dư thực tế'}<div className="mk-account-opening"><AmountInput aria-label={original ? 'Khoản điều chỉnh' : 'Số dư thực tế'} digits={digits} digitLimit={16} onDigitsChange={value => { setDigits(value); setError(''); }} placeholder="0" /><span>₫</span></div></label>
       <label className="mk-account-negative"><Checkbox  checked={negative} onChange={e => { setNegative(e.target.checked); setError(''); }} />{original ? 'Khoản điều chỉnh âm' : 'Số dư âm'}</label>
       <div className="mk-adjustment-preview" aria-live="polite">
         {original && <div><span>Điều chỉnh cũ</span><b>{signedMoney(original.amount)}</b></div>}

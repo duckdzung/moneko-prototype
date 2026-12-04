@@ -1,0 +1,31 @@
+import { test, expect } from '@playwright/test';
+
+test('DUC-18: shared financial catalog preserves formatted digits, selection and disabled states', async ({page}) => {
+  await page.goto('http://127.0.0.1:4174/src/shared/ui/catalog.html');
+  const amount=page.getByRole('textbox',{name:'Số tiền mẫu'});
+  await amount.fill('45.000 ₫');
+  await expect(amount).toHaveValue('45.000');
+  await expect(page.getByLabel('Số tiền đã nhập')).toHaveText('45000');
+  await amount.fill('0');
+  await expect(amount).toHaveValue('0');
+  await amount.fill('9007199254740992');
+  await expect(amount).toHaveValue('9.007.199.254.740.992');
+  await expect(page.getByText('Vượt giới hạn số nguyên an toàn.')).toBeVisible();
+  await amount.fill('');
+  await expect(amount).toHaveValue('');
+  const account=page.getByRole('combobox',{name:'Tài khoản mẫu'});
+  await account.focus();
+  await account.press('ArrowDown');
+  await account.press('Enter');
+  await expect(account).toContainText('Tiền mặt');
+  const category=page.getByRole('button',{name:/Danh mục mẫu/});
+  await category.click();
+  await page.getByRole('button',{name:'Mở rộng Ăn uống'}).click();
+  await expect(page.getByRole('button',{name:'Đồ uống',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Đã lưu trữ mẫu'})).toHaveCount(0);
+  await page.getByRole('textbox',{name:'Tìm danh mục'}).fill('do uong');
+  await page.getByRole('button',{name:'Đồ uống',exact:true}).click();
+  await expect(category).toContainText('Ăn uống / Đồ uống');
+  await expect(page.getByRole('button',{name:'Chuyển khoản',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Xem chi tiết Đồ uống 45.000 ₫'})).toBeVisible();
+});

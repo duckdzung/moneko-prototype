@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { occurrence, nextOnOrAfter, nextAfter, planCreation, validateRule, applyRecurringAction, processRecurring, occurrenceId, OCCURRENCE_LIMIT } from '../.test-build/recurring/recurring-utils.js';
-import { initialCategories } from '../.test-build/categories/category-utils.js';
-import { calculateBalances, summarizeRows } from '../.test-build/accounts/account-utils.js';
+import { occurrence, nextOnOrAfter, nextAfter, planCreation, validateRule, applyRecurringAction, processRecurring, occurrenceId, OCCURRENCE_LIMIT } from '../.test-build/components/recurring/recurring-utils.js';
+import { initialCategories } from '../.test-build/components/categories/category-utils.js';
+import { calculateBalances, summarizeRows } from '../.test-build/components/accounts/account-utils.js';
 
 const categories=initialCategories();
 const accounts=[{value:'a',openingBalance:1000},{value:'b',openingBalance:0}];
