@@ -141,3 +141,7 @@
 .mk .mk-account-confirm-actions button{border:1px solid var(--border);border-radius:12px;min-height:44px;padding:10px}
 .mk .mk-account-confirm-actions .mk-delete-button{background:#B24949;color:#fff;border-color:transparent}
 .mk .mk-recurring button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Accounts review: disabled actions remain legible. */
+.mk .mk-account-primary-actions button:disabled,.mk .mk-types button:disabled,.mk .mk-recurring button:disabled{opacity:.55;cursor:not-allowed}
+.mk-account-primary-actions>small{color:var(--muted);font-size:12px}
