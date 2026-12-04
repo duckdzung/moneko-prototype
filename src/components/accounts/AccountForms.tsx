@@ -5,6 +5,7 @@ import { DialogSurface } from '../../shared/ui/DialogSurface';
 import { AmountInput } from '../../shared/business/AmountInput';
 import { money, signedMoney } from '../../shared/business/money';
 import { allowDiscard } from '../../shared/business/discard';
+import { useDraftNavigation } from '../../shared/business/draft-navigation';
 import { accountGroups, accountTypeLabel, adjustmentPreview } from './account-utils';
 import type { AccountRecord, AccountType, AccountAction } from './account-utils';
 
@@ -43,6 +44,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
     tone: existing?.tone ?? 'green', note: existing?.note ?? ''
   }));
   const original = useRef(JSON.stringify(draft));
+  useDraftNavigation(() => ({ dirty: JSON.stringify(draft) !== original.current, busy: false }));
   const [error, setError] = useState('');
   const patch = (change: Partial<typeof draft>) => { setDraft(old => ({ ...old, ...change })); setError(''); };
   const close = () => {
@@ -100,6 +102,7 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
   const [error, setError] = useState('');
   const saving = useRef(false);
   const initial = useRef(JSON.stringify([digits, negative, note]));
+  useDraftNavigation(() => ({ dirty: JSON.stringify([digits, negative, note]) !== initial.current, busy: saving.current }));
   const inputValue = digits ? Number(digits) * (negative ? -1 : 1) : NaN;
   // Create targets the actual balance; editing changes only the original signed delta.
   const { delta, resultingBalance, valid } = adjustmentPreview(balance, inputValue, original?.amount);

@@ -1,5 +1,5 @@
 import { historyTypes } from './transaction-presentation';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Button } from '@/shared/ui/Controls';
 import { LayoutDashboard, ArrowLeftRight, Wallet, ArrowUpRight, ArrowDownLeft, ChevronRight, X, ChevronDown, Check, Search, Calendar, SlidersHorizontal } from 'lucide-react';
 import { summarizeRows } from '@/components/accounts/account-utils';
@@ -31,8 +31,12 @@ export function History({
   rules,
   onRuleAction,
   feePreference,
-  onFeePreference
+  onFeePreference,
+  tab,
+  onTabChange
 }: {
+  tab: 'history' | 'recurring';
+  onTabChange: (tab: 'history' | 'recurring') => void;
   feePreference: string;
   onFeePreference: (id:string) => void;
   rows: HistoryRow[];
@@ -44,8 +48,7 @@ export function History({
   const { allAccountOptions: accountOptions, accountLabel } = useAccountDirectory();
   const { categories, expenses, incomes, allHistoryCats } = React.useContext(CategoryDirectory);
   const [month, setMonth] = useState(localDate().slice(0, 7)),
-    [query, setQuery] = useState(''),
-    [tab, setTab] = useState('history');
+    [query, setQuery] = useState('');
   const [filter, setFilter] = useState<HistoryFilter>(emptyFilter);
   const [draft, setDraft] = useState<HistoryFilter>(emptyFilter);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -82,6 +85,11 @@ export function History({
     filterTrigger = useRef<HTMLButtonElement>(null),
     filterPanel = useRef<HTMLDivElement>(null),
     scrollRef = useRef<HTMLDivElement>(null);
+  const historyScroll = useRef(0);
+  useLayoutEffect(() => {
+    setFilterOpen(false); setMonthOpen(false);
+    if (tab === 'history' && scrollRef.current) scrollRef.current.scrollTop = historyScroll.current;
+  }, [tab]);
   const count = Number(filter.type !== 'all') + Number(filter.accounts.length > 0) + Number(!!filter.category) + Number(custom);
   const closeFilter = () => {
     setFilterOpen(false);
@@ -104,6 +112,7 @@ export function History({
     return () => document.removeEventListener('pointerdown', outside);
   }, [filterOpen]);
   useEffect(() => {
+    historyScroll.current = 0;
     scrollRef.current?.scrollTo({
       top: 0
     });
@@ -120,7 +129,7 @@ export function History({
   const visible = filterTransactions(rows,month,query,filter,categories);
   const { income, expense } = summarizeRows(visible, r => feeMatches(r, filter, categories));
   const days = [...new Set(visible.map(r => r.date))];
-  return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => setTab('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
+  return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => onTabChange('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => onTabChange('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
  <section className="mk-card mk-history-period"><div className="mk-period-bar mk-period-compact"><button type="button" aria-label="Tháng trước" disabled={custom} onClick={() => shift(-1)}><ChevronRight size={20} style={{
               transform: 'rotate(180deg)'
             }} /></button><div className="mk-month-root" ref={monthRoot}><button ref={monthButton} className="mk-month-button" aria-label="Chọn tháng và năm" aria-expanded={monthOpen} onClick={() => {
@@ -199,7 +208,7 @@ export function History({
           category: ''
         }))}>{allHistoryCats.find(c => c.id === filter.category)?.path ?? 'Danh mục'}{allHistoryCats.find(c => c.id === filter.category)?.archived ? ' · Đã lưu trữ' : ''}<X size={14} /></button>}<button className="mk-filter-clear" onClick={() => setFilter(emptyFilter())}>Xóa bộ lọc</button></div>}
  <div className="mk-history-count">{visible.length} giao dịch</div>
- <div ref={scrollRef} className="mk-history-scroll" role="region" aria-label="Danh sách giao dịch" tabIndex={0}>{days.length ? days.map(day => <section className="mk-history-day" key={day}><h2>{isoDate(day) === localDate() ? 'Hôm nay, ' : isoDate(day) === localDate(-1) ? 'Hôm qua, ' : ''}{day}</h2><div className="mk-card mk-history-list">{visible.filter(r => r.date === day).map(r => <TransactionRow key={r.id} r={r} onSelect={onSelect} />)}</div></section>) : <section className="mk-card mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h2>{query || count ? 'Không tìm thấy giao dịch' : 'Chưa có giao dịch trong kỳ'}</h2><p>{query || count ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.' : 'Thêm giao dịch hoặc chọn khoảng thời gian khác.'}</p><Button variant="primary" onClick={query || count ? () => {
+ <div ref={scrollRef} onScroll={event => { historyScroll.current = event.currentTarget.scrollTop; }} className="mk-history-scroll" role="region" aria-label="Danh sách giao dịch" tabIndex={0}>{days.length ? days.map(day => <section className="mk-history-day" key={day}><h2>{isoDate(day) === localDate() ? 'Hôm nay, ' : isoDate(day) === localDate(-1) ? 'Hôm qua, ' : ''}{day}</h2><div className="mk-card mk-history-list">{visible.filter(r => r.date === day).map(r => <TransactionRow key={r.id} r={r} onSelect={onSelect} />)}</div></section>) : <section className="mk-card mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h2>{query || count ? 'Không tìm thấy giao dịch' : 'Chưa có giao dịch trong kỳ'}</h2><p>{query || count ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.' : 'Thêm giao dịch hoặc chọn khoảng thời gian khác.'}</p><Button variant="primary" onClick={query || count ? () => {
             setQuery('');
             setFilter(emptyFilter());
           } : onAdd}>{query || count ? 'Xóa bộ lọc và tìm kiếm' : 'Thêm giao dịch'}</Button></section>}</div></>}</div>;

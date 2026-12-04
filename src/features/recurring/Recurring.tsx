@@ -12,6 +12,7 @@ import { DateInput } from '@/shared/business/DateInput';
 import { TransactionTypeSelector } from '@/shared/business/TransactionTypeSelector';
 import { money, prettyDate } from '@/shared/business/money';
 import { allowDiscard } from '@/shared/business/discard';
+import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { businessDate as localDate } from '@/components/transactions/transaction-utils';
 import { validateRule, planCreation } from '@/components/recurring/recurring-utils';
 import type { Rule, RecurringAction } from '@/components/recurring/recurring-utils';
@@ -43,6 +44,7 @@ export function Recurring({
   const baseline = useRef('');
   const previewDay=useRef('');
   const submitting=useRef(false);
+  useDraftNavigation(() => ({ dirty: !!form && JSON.stringify(form) !== baseline.current, busy: !!form && submitting.current }));
   const closeRef=useRef<HTMLButtonElement>(null);
   const detailCloseRef=useRef<HTMLButtonElement>(null);
   const returnFocus=useRef<HTMLElement|null>(null);

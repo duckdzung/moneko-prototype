@@ -1,1 +1,1 @@
-export { PrototypeApp as OverviewResponsive } from '@/app/PrototypeApp';
+export { default as OverviewResponsive } from '@/App';

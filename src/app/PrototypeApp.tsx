@@ -1,6 +1,10 @@
 import '@/components/generated/OverviewResponsive.css';
 import { historyTypes } from '@/features/transactions/transaction-presentation';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import { normalizePath, pathForView, recurringPath, viewForPath } from './routes';
+import type { Screens } from './routes';
+import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { Button, Textarea, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';
 import { trapDialogTab } from '@/shared/ui/modal-focus';
@@ -37,6 +41,11 @@ const newTransactionId = () => 'tx-'+crypto.randomUUID();
 type AdjustmentDraft = { accountId: string; original?: HistoryRow };
 
 export const PrototypeApp = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathname = normalizePath(location.pathname);
+  const view = viewForPath(pathname);
+  const previousPath = useRef(pathname);
   const [categories, setCategories] = useState(initialCategories);
   const categoryDirectory = getCategoryDirectory(categories);
   const { expenses, incomes, allHistoryCats } = categoryDirectory;
@@ -99,9 +108,8 @@ export const PrototypeApp = () => {
   const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
   const [currentYear, currentMonthNumber] = currentMonth.split('-');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => view === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
   const [error, setError] = useState('');
-  const [view, setView] = useState('Tổng quan');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const selectedAccount = accounts.find(a => a.value === selectedAccountId);
   const [accountForm, setAccountForm] = useState<'create' | 'edit' | null>(null);
@@ -169,13 +177,32 @@ export const PrototypeApp = () => {
     }
     setAccountForm(null);
   };
-  const show = (v: string) => {
+  // Clear local overlays only after navigation commits; cancelled POP/PUSH leaves drafts intact.
+  useLayoutEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
     setSelectedAccountId(null);
     setAccountForm(null);
     setAdjustment(null);
     setAccountAction(null);
-    setView(v);
-    setMessage(['Tổng quan', 'Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(v) ? '' : 'Bản xem trước Overview · ' + v + ' sẽ được thiết kế tiếp.');
+    setDialog(false);
+    setDetail(null);
+    setEditing(null);
+    setConfirmDelete(false);
+    setError('');
+    transactionReturnFocus.current = null;
+    setMessage(location.state?.notice === 'no-active-accounts' && !accountOptions.length
+      ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.'
+      : view === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
+  }, [pathname, view, location.state, accountOptions.length]);
+  const show = (v: string, notice?: 'no-active-accounts') => {
+    const path = pathForView(v);
+    if (!path) return;
+    if (path === pathname) {
+      setMessage(notice === 'no-active-accounts' ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.' : v === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
+      return;
+    }
+    void navigate(path, { state: notice ? { notice } : null });
   };
   const activeCategories = flattenCategories(kind === 'income' ? incomes : expenses);
   const suggestions = (recent[kind] ?? []).map(id => activeCategories.find(o => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o).slice(0, 3);
@@ -184,6 +211,7 @@ export const PrototypeApp = () => {
   const available = availableBeforeEdit(balances[account] ?? 0,account,editing);
   const insufficient = outgoing > 0 && outgoing > available;
   const fingerprint = () => JSON.stringify([kind, amount, account, category, target, date, note, fee, feeCategory]);
+  useDraftNavigation(() => ({ dirty: dialog && fingerprint() !== formBaseline.current, busy: savingRef.current }));
   const populate = (r: HistoryRow, mode: 'edit' | 'duplicate') => {
     if(mode==='edit'&&!rowAccountsActive(r)||rowKind(r)==='adjustment')return;
     const k=rowKind(r),copy=duplicateSelection(r,accounts,categories);
@@ -263,7 +291,7 @@ export const PrototypeApp = () => {
     else document.querySelector<HTMLElement>('.mk-history-scroll')?.focus({preventScroll:true});
   },[dialog,detail,adjustment]);
   const openTransaction = (initialKind = 'expense', sourceId = defaultAccount(accounts,lastManualAccount.current)) => {
-    if (!accountOptions.length) { show('Tài khoản'); setMessage('Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.'); return; }
+    if (!accountOptions.length) { show('Tài khoản', 'no-active-accounts'); return; }
     if (initialKind === 'transfer' && accountOptions.length < 2) { setMessage('Chuyển tiền cần ít nhất 2 tài khoản hoạt động.'); return; }
     transactionReturnFocus.current=document.activeElement as HTMLElement;
     sourceId = isActiveAccount(sourceId) ? sourceId : defaultAccount(accounts,lastManualAccount.current);
@@ -335,6 +363,15 @@ export const PrototypeApp = () => {
     }, 250);
   };
   const DetailIcon = allHistoryCats.find(c => c.id === detail?.categoryId)?.Icon ?? detail?.Icon ?? Wallet;
+  const screens: Screens = {
+    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} show={show} selectTransaction={selectTransaction} />,
+    history: <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} tab={pathname === recurringPath ? 'recurring' : 'history'} onTabChange={tab => { const next = tab === 'recurring' ? recurringPath : '/transactions'; if (next !== pathname) void navigate(next); }} />,
+    accounts: <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} />,
+    settings: <SettingsEntry onCategories={() => show('Danh mục')} />,
+    categories: <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} />,
+    notFound: <section className="mk-card"><h2>Trang không tồn tại</h2><p>Kiểm tra đường dẫn hoặc quay về tổng quan.</p><Button variant="primary" onClick={() => show('Tổng quan')}>Về tổng quan</Button></section>,
+  };
+
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} overlays={<>
 {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
       setConfirmDelete(false);
@@ -354,6 +391,6 @@ export const PrototypeApp = () => {
           setAccount(v);
           if (v === target) setTarget(formMode==='duplicate'?'':(accountOptions.find(o=>o.value!==v)?.value??''));
         }} />{kind === 'transfer' ? <><AccountSelector label="Tài khoản đích" value={target} options={accountOptions.filter(o => o.value !== account)} onChange={setTarget} /><label>Phí chuyển tiền (không bắt buộc)<AmountInput placeholder="0 ₫" digits={fee} onDigitsChange={setFee} /></label>{Number(fee) > 0 && <div className="mk-fee-info">{feeItem && !feeReplacement ? <span>Danh mục phí: {feeItem.path}{feeItem.archived ? ' · Đã lưu trữ' : ''}</span> : <CategorySelector label="Danh mục phí" retainedId={formMode === 'edit' ? editing?.feeCategoryId : undefined} value={feeCategory} groups={expenses} onChange={setFeeCategory} />}<b>Tổng tiền trừ nguồn: {money(Number(amount || 0) + Number(fee))}</b></div>}</> : <><CategorySelector retainedId={formMode === 'edit' && editing && rowKind(editing) === kind ? editing.categoryId : undefined} key={kind} value={category} groups={kind === 'income' ? incomes : expenses} onChange={setCategory} />{formMode==='create'&&suggestions.length > 0 && <div className="mk-recent"><div className="mk-recent-label">Sử dụng gần đây</div><div className="mk-recent-grid">{suggestions.map(o => <button key={o.id} type="button" aria-pressed={category === o.id} className={'mk-recent-item ' + (category === o.id ? 'chosen' : '')} onClick={() => setCategory(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><b>{o.value}</b>{o.path !== o.value && <small>{o.path.split(' / ')[0]}</small>}{category === o.id && <Check size={14} className="mk-recent-check" />}</button>)}</div></div>}</>}{insufficient && <div className="mk-warning" role="status"><Info size={18} /><span>Số dư hiện tại {money(available)}. Giao dịch có thể làm số dư âm, bạn vẫn có thể lưu.</span></div>}<label>Ngày giao dịch<DateInput value={date} onChange={e => setDate(e.target.value)} /></label><div className="mk-quick-date">{[[0, 'Hôm nay'], [-1, 'Hôm qua']].map(([d, l]) => <button type="button" key={l} className={date === localDate(Number(d)) ? 'chosen' : ''} onClick={() => setDate(localDate(Number(d)))}>{l}</button>)}</div><label>Ghi chú (không bắt buộc)<Textarea value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>{error && <Alert>{error}</Alert>}<Button variant="primary" type="submit" loading={saving}>{saving ? "Đang lưu…" : "Lưu giao dịch"}</Button></DialogSurface>}</>}>
-{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} show={show} selectTransaction={selectTransaction} />}
+{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}<Outlet context={screens} />
 </AppShell></AccountDirectory.Provider></CategoryDirectory.Provider>;
 };
