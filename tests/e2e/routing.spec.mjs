@@ -84,3 +84,44 @@ test('DUC-19: dirty recurring and category forms protect POP navigation', async 
   await expect(page).toHaveURL(/\/settings$/);
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test('DUC-19: history list scroll and filter state survive recurring tab navigation', async ({page}) => {
+  await page.setViewportSize({width:390,height:700});
+  await page.goto('/transactions');
+  const list=page.getByRole('region',{name:'Danh sách giao dịch'});
+  await expect(list).toBeVisible();
+  await expect.poll(()=>list.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
+  const offset=await list.evaluate(el=>{
+    el.scrollTop=Math.min(80,el.scrollHeight-el.clientHeight);
+    el.dispatchEvent(new Event('scroll'));
+    return el.scrollTop;
+  });
+  expect(offset).toBeGreaterThan(0);
+  await page.getByRole('button',{name:'Định kỳ',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Giao dịch định kỳ',exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBe(offset);
+});
+test('DUC-19: account draft blocks POP and beforeunload while clean form does not', async ({page}) => {
+  await page.goto('/');
+  await nav(page,'Tài khoản');
+  await expect(page).toHaveURL(/\/accounts$/);
+  await page.getByRole('button',{name:'Thêm tài khoản',exact:true}).click();
+  const field=dialog(page).getByLabel('Tên tài khoản',{exact:true});
+  await expect(field).toBeVisible();
+  // Synthetic cancelable event verifies the registered beforeunload handler, not native prompt UI.
+  const reloadAllowed=()=>page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+  expect(await reloadAllowed()).toBe(true);
+  await field.fill('QA account draft');
+  expect(await reloadAllowed()).toBe(false);
+  const prompt=page.waitForEvent('dialog'); const back=page.goBack();
+  await (await prompt).dismiss(); await back;
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(field).toHaveValue('QA account draft');
+  const discard=page.waitForEvent('dialog'); const leave=page.goBack();
+  await (await discard).accept(); await leave;
+  await expect(page).toHaveURL(/\/$/);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await reloadAllowed()).toBe(true);
+});
