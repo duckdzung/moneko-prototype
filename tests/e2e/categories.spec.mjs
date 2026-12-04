@@ -249,3 +249,68 @@ test('AC-12: archived default fee requires replacement, cancel does not remember
   await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
   await closeDirty(page);
 });
+
+test('AC-05/08/11: direct parent and child transactions, reparent recalculates history without double counting',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await addRoot(page,'QA Expense');
+  await addChild(page,'QA Expense','QA Leaf');
+  await addRoot(page,'QA Destination');
+  for(const [name,amount] of [['QA Expense',10000],['QA Leaf',20000]]){
+    await quick(page);
+    await dialog(page).getByLabel('Số tiền',{exact:true}).fill(String(amount));
+    await chooseCategory(page,name);
+    await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+    await expect(dialog(page)).toHaveCount(0);
+  }
+  await nav(page,'Giao dịch');
+  const filter=async(name,expected,count)=>{
+    await page.getByRole('button',{name:/^Bộ lọc/}).click();
+    await dialog(page).getByRole('button',{name:'Đặt lại',exact:true}).click();
+    await chooseCategory(page,name);
+    await dialog(page).getByRole('button',{name:'Áp dụng',exact:true}).click();
+    await expect(page.locator('.mk-history-totals strong').nth(1)).toHaveText(expected.toLocaleString('vi-VN')+' ₫');
+    await expect(page.locator('.mk-history-scroll .mk-history-row')).toHaveCount(count);
+  };
+  await filter('QA Expense',30000,2);
+  await filter('QA Leaf',20000,1);
+  await goCategories(page);
+  await expand(page,'QA Expense');
+  await action(page,'QA Leaf','Di chuyển');
+  await dialog(page).getByRole('button',{name:'QA Destination',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Di chuyển',exact:true}).click();
+  await nav(page,'Giao dịch');
+  await filter('QA Expense',10000,1);
+  await filter('QA Destination',20000,1);
+  await goCategories(page);
+  await confirmAction(page,'QA Destination','Lưu trữ');
+  await nav(page,'Giao dịch');
+  await page.getByRole('button',{name:/^Bộ lọc/}).click();
+  await dialog(page).getByRole('button',{name:'Đặt lại',exact:true}).click();
+  await dialog(page).getByRole('button',{name:/^Danh mục /}).click();
+  await dialog(page).getByRole('textbox',{name:'Tìm danh mục'}).fill('QA Destination');
+  await dialog(page).getByRole('button',{name:'QA Destination Đã lưu trữ',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Áp dụng',exact:true}).click();
+  await expect(page.locator('.mk-history-totals strong').nth(1)).toHaveText((20000).toLocaleString('vi-VN')+' ₫');
+});
+test('AC-12: deleted default fee replacement saved via recurring is reused by manual transfer',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await expand(page,'Chi tiêu khác');
+  await confirmAction(page,'Phí tài chính','Xóa');
+  await nav(page,'Giao dịch');
+  await page.getByRole('button',{name:'Định kỳ',exact:true}).click();
+  await page.locator('.mk-recurring-top').getByRole('button',{name:'Thêm',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Chuyển khoản',exact:true}).click();
+  await dialog(page).getByLabel('Số tiền',{exact:true}).fill('10000');
+  await dialog(page).getByLabel('Phí chuyển tiền',{exact:true}).fill('100');
+  await chooseCategory(page,'Khác','Danh mục phí');
+  await dialog(page).getByLabel('Ngày bắt đầu',{exact:true}).fill('2026-12-05');
+  await dialog(page).getByRole('button',{name:'Lưu quy tắc'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await quick(page);
+  await dialog(page).getByRole('button',{name:'Chuyển khoản',exact:true}).click();
+  await dialog(page).getByLabel('Phí chuyển tiền (không bắt buộc)').fill('100');
+  await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
+  await closeDirty(page);
+});
