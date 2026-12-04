@@ -26,3 +26,5 @@ Full Yarn audit exit 30, 119 path findings (2 critical,62 high,45 moderate,10 lo
 
 ## Strict verification and cleanup
 Audit 47372093047 artifact 15860321863 SHA256 cc4bb7e44dec5822c37e7739b79481aa317c58c9ca2b39fa59ddc959aedff72b verified: strict-diagnostics.json empty, all app builds and MSW/router/visual workflows pass; isolated locked Playwright audit zero. Prototype QA failed on one unused destructuring assignment (`_date`), E2E skipped. Fix by explicitly preserving rule draft fields (no ESLint suppression), separate route metadata and flatten helper from components, export Catalog from separate component file for refresh. No app dependency or business-rule change. Exact-head QA still required. Security audit unchanged; separate disposable remediation spike tests unused-root removal and supported-range patches before owner scope review.
+
+Transaction detail markup extracted unchanged into a typed feature component. Root retains transaction controller, focus ownership and ledger session. Add import-boundary and case-insensitive source path tests to QA; README explains frozen setup, real/mock modes, catalog, test steps and limitations. Final evidence pending.

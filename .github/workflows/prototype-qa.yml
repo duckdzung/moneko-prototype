@@ -37,6 +37,8 @@ jobs:
         run: yarn build:mock
       - name: Lint
         run: yarn lint
+      - name: Import boundary and portable paths
+        run: node --test scripts/foundation-boundaries.test.mjs
       - name: CSS policy and formatting
         run: yarn lint:css
       - name: Install isolated Playwright tools
