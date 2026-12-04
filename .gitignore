@@ -25,3 +25,7 @@ dist-ssr
 
 # Compiled unit-test helpers
 .test-build/
+
+# Playwright QA outputs
+playwright-report/
+test-results/
