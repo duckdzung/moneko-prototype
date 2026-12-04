@@ -147,16 +147,23 @@ test('AC-02/03/04/07/09: add parent/child, duplicate, edit, type guard and delet
   await confirmAction(page,'QA Group','Xóa');
   await expect(page.locator('.mk-category-tree').getByText('QA Group',{exact:true})).toHaveCount(0);
 });
-test('AC-03/08: sibling ordering, move category and live history path',async({page})=>{
+test('AC-03/08: sibling ordering, move category and live history path',async({page},testInfo)=>{
   await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
   await openCategories(page);
   await expand(page,'Ăn uống');
   await action(page,'Đồ uống','Lên trên');
   const childNames=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})}).locator('.mk-category-child-list li .mk-category-copy');
   await expect(childNames).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
+  if(testInfo.project.name==='desktop') {
+    const group=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
+    const source=group.locator('li').filter({hasText:'Bữa ăn'}).locator('.mk-category-grip');
+    const target=group.locator('li').filter({hasText:'Đồ uống'});
+    await source.dragTo(target);
+    await expect(childNames).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
+  }
   await action(page,'Bữa ăn','Di chuyển');
   await dialog(page).getByRole('button',{name:'Sinh hoạt',exact:true}).click();
-  await dialog(page).getByRole('button',{name:'Di chuyển',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Xác nhận di chuyển',exact:true}).click();
   await expect(page.getByRole('button',{name:'Ăn uống, 2 danh mục con'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sinh hoạt, 4 danh mục con'})).toBeVisible();
   await action(page,'Bữa ăn','Chỉnh sửa');
@@ -278,7 +285,7 @@ test('AC-05/08/11: direct parent and child transactions, reparent recalculates h
   await expand(page,'QA Expense');
   await action(page,'QA Leaf','Di chuyển');
   await dialog(page).getByRole('button',{name:'QA Destination',exact:true}).click();
-  await dialog(page).getByRole('button',{name:'Di chuyển',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Xác nhận di chuyển',exact:true}).click();
   await nav(page,'Giao dịch');
   await filter('QA Expense',10000,1);
   await filter('QA Destination',20000,1);
