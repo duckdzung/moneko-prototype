@@ -22,7 +22,7 @@ function boundedNumber(value: number, max: number) {
   if(!Number.isSafeInteger(value)||value<1||value>max)throw new ApiClientError('CONFIG','Giới hạn API không hợp lệ.');
   return value;
 }
-async function readJson(response: Response, limit: number, write: boolean): Promise<unknown> {
+async function readJson(response: Response, limit: number, write: boolean, signal: AbortSignal): Promise<unknown> {
   const fail=(code:FailureCode,message:string)=>new ApiClientError(code,message,response.status,write);
   if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??'')) {
     void response.body?.cancel().catch(()=>{});
@@ -37,9 +37,13 @@ async function readJson(response: Response, limit: number, write: boolean): Prom
   if(!reader)throw fail('INVALID_RESPONSE','API không trả dữ liệu.');
   const decoder=new TextDecoder('utf-8',{fatal:true});
   let size=0, text='';
+  const cancel=()=>{void reader.cancel().catch(()=>{});};
+  signal.addEventListener('abort',cancel,{once:true});
   try {
+    signal.throwIfAborted();
     for(;;) {
       const {done,value}=await reader.read();
+      signal.throwIfAborted();
       if(done)break;
       size+=value.byteLength;
       if(size>limit)throw fail('BODY_LIMIT','Phản hồi API vượt giới hạn.');
@@ -50,7 +54,7 @@ async function readJson(response: Response, limit: number, write: boolean): Prom
     void reader.cancel().catch(()=>{});
     if(error instanceof ApiClientError || error instanceof DOMException && (error.name==='AbortError'||error.name==='TimeoutError'))throw error;
     throw fail('INVALID_RESPONSE','Không thể đọc phản hồi JSON từ API.');
-  } finally {reader.releaseLock();}
+  } finally {signal.removeEventListener('abort',cancel);reader.releaseLock();}
 }
 export function createApiClient(options: ApiClientOptions) {
   const origin=originOf(options.origin);
@@ -68,26 +72,40 @@ export function createApiClient(options: ApiClientOptions) {
       if(new TextEncoder().encode(body).byteLength>maxRequest)throw new ApiClientError('BODY_LIMIT','Yêu cầu API vượt giới hạn.');
     }
     const controller=new AbortController();
-    let timedOut=false;
-    const abort=()=>controller.abort(signal?.reason);
-    signal?.addEventListener('abort',abort,{once:true});
-    const timer=setTimeout(()=>{timedOut=true;controller.abort();},timeout);
-    let sent=false;
-    try {
+    let timedOut=false,sent=false;
+    let rejectCancellation: (reason: ApiClientError)=>void = ()=>{};
+    const cancellation=new Promise<never>((_resolve,reject)=>{rejectCancellation=reject;});
+    const cancellationError=()=>new ApiClientError(timedOut?'TIMEOUT':'ABORTED',timedOut?'Yêu cầu API quá thời gian.':'Đã hủy yêu cầu.',undefined,write&&sent);
+    const cancel=()=>{
+      controller.abort(signal?.reason);
+      rejectCancellation(cancellationError());
+    };
+    signal?.addEventListener('abort',cancel,{once:true});
+    const timer=setTimeout(()=>{timedOut=true;cancel();},timeout);
+    // Race the operation as well as propagating AbortSignal. Some interceptors
+    // do not cancel underlying work. Never accept a late response as success.
+    const run=async()=>{
+      controller.signal.throwIfAborted();
       sent=true;
       const response=await fetcher(origin+path,{method:write?'POST':'GET',body,headers:{accept:'application/json',...(write?{'content-type':'application/json'}:{})},signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+      if(controller.signal.aborted){void response.body?.cancel().catch(()=>{});throw cancellationError();}
       if(response.status!==200&&(!write||![400,404,409,422].includes(response.status))){
         void response.body?.cancel().catch(()=>{});
         throw new ApiClientError('HTTP','Yêu cầu API không thành công.',response.status,write);
       }
-      const data=await readJson(response,maxResponse,write);
+      const data=await readJson(response,maxResponse,write,controller.signal);
+      controller.signal.throwIfAborted();
       return parse(data,response.status);
+    };
+    try {
+      if(signal?.aborted)cancel();
+      return await Promise.race([run(),cancellation]);
     }catch(error){
-      if(controller.signal.aborted)throw new ApiClientError(timedOut?'TIMEOUT':'ABORTED',timedOut?'Yêu cầu API quá thời gian.':'Đã hủy yêu cầu.',undefined,write&&sent);
+      if(controller.signal.aborted)throw cancellationError();
       if(error instanceof ApiClientError)throw error;
       throw new ApiClientError('NETWORK','Không thể kết nối API.',undefined,write&&sent);
     }finally{
-      clearTimeout(timer);signal?.removeEventListener('abort',abort);
+      clearTimeout(timer);signal?.removeEventListener('abort',cancel);
     }
   }
   return {

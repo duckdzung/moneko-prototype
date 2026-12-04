@@ -80,3 +80,14 @@ test('DUC-21 client: timeout covers streaming response; credentials omitted, red
   await assert.rejects(api.read(),expectError('TIMEOUT'));
   assert.equal(init.credentials,'omit');assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');
 });
+
+test('DUC-21 client: deadline rejects even when interceptor ignores AbortSignal',async()=>{
+  let release,calls=0,passedSignal;
+  const api=client(async(_url,options)=>{calls++;passedSignal=options.signal;return new Promise(resolve=>{release=resolve;});},{timeoutMs:20});
+  await assert.rejects(api.execute(command),expectError('TIMEOUT',true));
+  assert.equal(passedSignal.aborted,true);assert.equal(calls,1);
+  // Late response cannot turn the timed-out write into a reported success.
+  const response=json({ok:true,data:valid()});release(response);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(response.bodyUsed,true);assert.equal(calls,1);
+});
