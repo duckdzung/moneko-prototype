@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { setupServer } from 'msw/node';
 import { makeHandlers } from '../../.msw-spike-build/tests/msw-spike/handlers.js';
 import { createMockLedgerStore } from '../../.msw-spike-build/src/mocks/ledger-store.js';
 
-const origin='http://127.0.0.1:1';
+// Use a real isolated loopback listener, not a forbidden Fetch port.
+let hits=0;
+const upstream=createServer((req,res)=>{hits++;res.writeHead(503,{'content-type':'text/plain'});res.end('Mock disabled');});
+upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+const origin='http://127.0.0.1:'+upstream.address().port;
 const store=createMockLedgerStore(()=>Date.parse('2026-12-04T05:00:00Z'));
 const server=setupServer(...makeHandlers(origin,store));
 const read=async()=>{const r=await fetch(origin+'/api/v1/ledger');assert.equal(r.status,200);return r.json();};
 const command=async(body,expected=200)=>{const r=await fetch(origin+'/api/v1/ledger/commands',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,expected);return r.json();};
-await assert.rejects(fetch(origin+'/api/v1/ledger'));
+try {
+assert.equal((await fetch(origin+'/api/v1/ledger')).status,503);
+assert.equal(hits,1);
 server.listen({onUnhandledFrame:'error'});
 try {
   const initial=await read();
@@ -29,7 +37,10 @@ try {
   await assert.rejects(fetch(origin+'/spike/slow',{signal:abort.signal}));
   await assert.rejects(fetch(origin+'/api/v1/unexpected'));
   store.reset();assert.deepEqual(await read(),initial);
+  assert.equal(hits,1,'Unexpected request reached underlying loopback server');
   console.log('Node spike passed: intercept, mutation, 400/404/409/422/500, network failure, timeout/abort, strict unknown route, reset');
 }finally {server.close();}
-await assert.rejects(fetch(origin+'/api/v1/ledger'));
+assert.equal((await fetch(origin+'/api/v1/ledger')).status,503);
+assert.equal(hits,2);
 console.log('Node interception disabled after close');
+} finally { await new Promise(resolve=>upstream.close(resolve)); }
