@@ -520,6 +520,8 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await meal.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+  // Wait for the sensor's deferred key listener and measured layout, not a fixed timeout.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.keyboard.press('ArrowDown');
   await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Escape');
@@ -528,6 +530,8 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await meal.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+  // Wait for the sensor's deferred key listener and measured layout, not a fixed timeout.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.keyboard.press('ArrowDown');
   await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Space');
