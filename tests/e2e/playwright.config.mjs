@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'accounts.spec.mjs',
+  testMatch: '*.spec.mjs',
   fullyParallel: false,
   workers: 1,
   retries: 0,
