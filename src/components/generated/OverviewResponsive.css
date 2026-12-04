@@ -145,3 +145,5 @@
 /* Accounts review: disabled actions remain legible. */
 .mk .mk-account-primary-actions button:disabled,.mk .mk-types button:disabled,.mk .mk-recurring button:disabled{opacity:.55;cursor:not-allowed}
 .mk-account-primary-actions>small{color:var(--muted);font-size:12px}
+
+.mk-occurrence-history{display:grid;gap:6px}.mk-occurrence-history h3{margin:0 0 6px}.mk .mk-occurrence-link{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:1px solid var(--border);border-radius:8px;padding:8px 12px}.mk .mk-occurrence-link:hover{background:#F8F4ED}.mk-occurrence-history p{color:var(--muted);padding:8px 0}.mk-recurring-error{background:#FCF0D9;color:#946018;align-items:flex-start}.mk-recurring-error small{color:inherit;overflow-wrap:anywhere}.mk .mk-recurring-error button{flex-shrink:0;font-weight:700;text-decoration:underline}
