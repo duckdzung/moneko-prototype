@@ -1,8 +1,8 @@
 import { useContext, useState, useId, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, pointerWithin, closestCenter } from '@dnd-kit/core';
-import type { DragEndEvent, CollisionDetection } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import type { DragEndEvent, CollisionDetection, KeyboardCoordinateGetter } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, ListOrdered, X, Check } from 'lucide-react';
 import { CategoryDirectory, categoryIcons } from './category-directory';
@@ -88,10 +88,22 @@ function MoveDialog({ record, onClose, onSave }: { record: CategoryRecord; onClo
 /* Each sibling list owns its DndContext; drag cannot change parent or type. */
 const siblingCollision: CollisionDetection = args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
 function SiblingSort({ ids, onReorder, children }: { ids:string[]; onReorder:(id:string,targetId:string)=>void; children:ReactNode }) {
+  // Use the actual sibling order rather than nearest visual corners (expanded roots vary in height).
+  const keyboardCoordinates:KeyboardCoordinateGetter=(event,{active,context,currentCoordinates})=>{
+    if(event.code!=='ArrowDown'&&event.code!=='ArrowUp')return;
+    event.preventDefault();
+    const from=ids.indexOf(String(context.over?.id??active));
+    if(from<0||!context.collisionRect)return;
+    const target=ids[from+(event.code==='ArrowDown'?1:-1)];
+    if(!target)return;
+    const rect=context.droppableRects.get(target);
+    if(!rect)return;
+    return {x:currentCoordinates.x,y:rect.top+(rect.height-context.collisionRect.height)/2};
+  };
   const sensors=useSensors(
     useSensor(MouseSensor,{activationConstraint:{distance:6}}),
     useSensor(TouchSensor,{activationConstraint:{delay:180,tolerance:8}}),
-    useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates,keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space','Tab']}})
+    useSensor(KeyboardSensor,{coordinateGetter:keyboardCoordinates,scrollBehavior:'auto',keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space','Tab']}})
   );
   const finish=({active,over}:DragEndEvent)=>{
     if(over&&active.id!==over.id&&ids.includes(String(active.id))&&ids.includes(String(over.id)))onReorder(String(active.id),String(over.id));
