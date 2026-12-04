@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-real', '.test-build', '.msw-spike-build', 'tests/msw-spike/dist', 'tests/msw-spike/public/mockServiceWorker.js', 'msw-evidence'] },
+  { ignores: ['dist', 'dist-real', 'dist-http-test', '.test-build', '.msw-spike-build', 'tests/msw-spike/dist', 'tests/msw-spike/public/mockServiceWorker.js', 'msw-evidence'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

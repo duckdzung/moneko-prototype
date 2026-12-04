@@ -21,6 +21,15 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // Separate real-mode test build; never change the default artifact or enable MSW.
+      command: 'yarn vite build --outDir dist-http-test && yarn preview --outDir dist-http-test --host 127.0.0.1 --port 4178 --strictPort',
+      env: { VITE_API_ORIGIN: 'http://127.0.0.1:4178' },
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      url: 'http://127.0.0.1:4178',
+      reuseExistingServer: false,
+      timeout: 90000
+    },
+    {
       command: 'yarn preview --host 127.0.0.1 --port 4173 --strictPort',
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       url: 'http://127.0.0.1:4173',

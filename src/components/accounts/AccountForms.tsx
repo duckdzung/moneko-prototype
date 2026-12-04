@@ -6,6 +6,7 @@ import { AmountInput } from '../../shared/business/AmountInput';
 import { money, signedMoney } from '../../shared/business/money';
 import { allowDiscard } from '../../shared/business/discard';
 import { useDraftNavigation } from '../../shared/business/draft-navigation';
+import { accountFormSchema } from '../../api/validation';
 import { accountGroups, accountTypeLabel, adjustmentPreview } from './account-utils';
 import type { AccountRecord, AccountType, AccountAction } from './account-utils';
 
@@ -61,7 +62,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving.current)return;
-    if (!draft.label.trim() || !Number.isSafeInteger(balance) || (openingLocked && balance !== existing?.openingBalance)) {
+    if (!accountFormSchema.safeParse({label:draft.label.trim(),openingBalance:balance}).success || (openingLocked && balance !== existing?.openingBalance)) {
       setError('Nhập tên tài khoản và số dư VND hợp lệ.');
       return;
     }

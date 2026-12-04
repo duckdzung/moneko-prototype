@@ -29,6 +29,7 @@ import { AccountDirectory } from '@/components/accounts/account-directory';
 import { useLedgerSession } from './useLedgerSession';
 import { accountDraft, ruleCommand } from './ledger-presentation';
 import type { TransactionKind } from '@/api/contracts';
+import { transactionInputSchema, ledgerCommandSchema } from '@/api/validation';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { NekoMascot } from '@/shared/brand/Brand';
 import { AppShell } from '@/app/AppShell';
@@ -223,7 +224,9 @@ export const PrototypeApp = () => {
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',foreground);};
   },[syncRecurring,mock]);
   const ruleAction=async (action:RecurringAction)=>{
-    const result=await execute({type:'rule.action',action:ruleCommand(action)});
+    const command={type:'rule.action' as const,action:ruleCommand(action)};
+    if(!ledgerCommandSchema.safeParse(command).success)return 'Dữ liệu yêu cầu không hợp lệ.';
+    const result=await execute(command);
     return result.ok?'':result.error.message;
   };
   const removeDetail = async () => {
@@ -287,9 +290,11 @@ export const PrototypeApp = () => {
     const reason=validateTransaction({kind,amount,account,target,category,date,fee,feeCategory},accounts,categories,editing??undefined);
     if(reason){setError(reason);return;}
     const n=Number(amount),charge=kind==='transfer'?Number(fee||0):0;
+    const draft={kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note};
+    if(!transactionInputSchema.safeParse(draft).success){setError('Dữ liệu yêu cầu không hợp lệ.');return;}
     savingRef.current = true;
     setSaving(true);
-    const result=await execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft:{kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note}});
+    const result=await execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft});
     if(!result.ok){savingRef.current=false;setSaving(false);setError(result.error.message);return;}
     if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && feeReplacement) setFeePreference(feeCategory);
     lastManualAccount.current=account;
