@@ -1,5 +1,5 @@
 import { Theme } from './settings/types';
-import { OverviewResponsive } from './components/generated/OverviewResponsive';
+import { PrototypeApp } from './app/PrototypeApp';
 
 const theme: Theme = 'light';
 
@@ -16,7 +16,7 @@ function App() {
 
   return (
     <>
-      <OverviewResponsive />
+      <PrototypeApp />
     </>
   ); // %EXPORT_STATEMENT%
 }
