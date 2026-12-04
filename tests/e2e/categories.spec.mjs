@@ -520,8 +520,6 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await meal.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
-  // Wait for the sensor's deferred key listener and measured layout, not a fixed timeout.
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.keyboard.press('ArrowDown');
   await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Escape');
@@ -530,13 +528,22 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await meal.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
-  // Wait for the sensor's deferred key listener and measured layout, not a fixed timeout.
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.keyboard.press('ArrowDown');
   await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Space');
   await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
   await expect(tree.getByRole('menu')).toHaveCount(0);
+  await expect(meal).toBeFocused();
+  const root=tree.getByRole('button',{name:'Sắp xếp Ăn uống',exact:true});
+  await root.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp'); // First sibling: cannot move out of the root list.
+  await expect(tree.locator('.mk-category-drop-target')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(tree.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Sinh hoạt, 3 danh mục con'})})).toHaveClass(/mk-category-drop-target/);
+  await page.keyboard.press('Space');
+  await expect(tree.locator('.mk-category-parent-row b').first()).toHaveText('Sinh hoạt');
+  await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
   await page.getByRole('button',{name:'Xong',exact:true}).click();
   await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
 });
