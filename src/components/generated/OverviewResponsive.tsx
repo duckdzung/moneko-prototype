@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import { LayoutDashboard, ArrowLeftRight, Wallet, ChartNoAxesCombined, Settings, Plus, ArrowUpRight, ArrowDownLeft, ChevronRight, Utensils, ShoppingBag, Coffee, Briefcase, Car, X, Info, ChevronDown, Check, Banknote, Landmark, Smartphone, CircleHelp, Search, Calendar, SlidersHorizontal, Pencil, Copy, Trash2, Ellipsis, Archive, ArchiveRestore } from 'lucide-react';
 import './OverviewResponsive.css';
 import { SettingsEntry, CategoryManagement } from '../categories/CategoryManagement';
@@ -10,8 +10,10 @@ import { initialCategories, compatibleCategory as categoryTypeMatches, DEFAULT_F
 import type { CategoryChange } from '../categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '../categories/category-directory';
 import type { CategoryItem, CategoryNode } from '../categories/category-directory';
-import { businessDate as localDate, isoDate, validDate, sortTransactions, validateTransaction, validateLedgerUpdate, deleteTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../transactions/transaction-utils';
+import { businessDate as localDate, isoDate, validDate, validateTransaction, validateLedgerUpdate, deleteTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../transactions/transaction-utils';
 import type { TransactionFilter as HistoryFilter } from '../transactions/transaction-utils';
+import { applyRecurringAction, processRecurring, validateRule, planCreation } from '../recurring/recurring-utils';
+import type { Rule, RecurringAction, RecurringLedger, RecurringContext } from '../recurring/recurring-utils';
 const nav = [{
   label: 'Tổng quan',
   Icon: LayoutDashboard
@@ -379,24 +381,6 @@ const historyTypes = [{
   label: 'Điều chỉnh',
   Icon: Wallet
 }];
-type Rule = {
-  id: string;
-  kind: string;
-  amount: string;
-  account: string;
-  target: string;
-  category: string;
-  fee: string;
-  feeCategory: string;
-  note: string;
-  interval: string;
-  unit: string;
-  start: string;
-  end: string;
-  status: 'active' | 'paused' | 'ended';
-  next: string;
-  generated: string[];
-};
 const units = [{
   value: 'day',
   label: 'ngày'
@@ -411,32 +395,6 @@ const units = [{
   label: 'năm'
 }];
 const prettyDate = (d: string) => d ? d.split('-').reverse().join('/') : '—';
-const occurrence = (r: Rule, i: number) => {
-  const [y, m, d] = r.start.split('-').map(Number),
-    n = Number(r.interval) * i;
-  if (r.unit === 'day' || r.unit === 'week') return new Date(Date.UTC(y, m - 1, d + n * (r.unit === 'week' ? 7 : 1))).toISOString().slice(0, 10);
-  const base = new Date(Date.UTC(y + (r.unit === 'year' ? n : 0), m - 1 + (r.unit === 'month' ? n : 0), 1));
-  const day = Math.min(d, new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate());
-  base.setUTCDate(day);
-  return base.toISOString().slice(0, 10);
-};
-function schedule(r: Rule, today = localDate()) {
-  const past: string[] = [];
-  let next = '';
-  for (let i = 0; i < 5000; i++) {
-    const d = occurrence(r, i);
-    if (r.end && d > r.end) break;
-    if (d >= today) {
-      next = d;
-      break;
-    }
-    past.push(d);
-  }
-  return {
-    past,
-    next
-  };
-}
 const blankRule = (): Rule => ({
   id: '',
   kind: 'expense',
@@ -472,7 +430,7 @@ const mockRules = (): Rule[] => [{
   note: 'Lương hàng tháng',
   start: '2026-12-01',
   next: '2027-01-01',
-  generated: ['2026-12-01']
+  generated: [{date:'2026-12-01',transactionId:'seed-tx-5'}]
 }, {
   ...blankRule(),
   id: 'sample-2',
@@ -495,30 +453,39 @@ const mockRules = (): Rule[] => [{
   status: 'paused'
 }];
 function Recurring({
-  rules,
-  onChange,
-  onGenerate,
-  feePreference,
-  onFeePreference
+  rules, rows, onAction, onSelect, feePreference, onFeePreference
 }: {
-  feePreference: string;
-  onFeePreference: (id: string) => void;
-  rules: Rule[];
-  onChange: React.Dispatch<React.SetStateAction<Rule[]>>;
-  onGenerate: (r: Rule, dates: string[]) => string | undefined;
+  feePreference:string; onFeePreference:(id:string)=>void;
+  rules:Rule[]; rows:HistoryRow[];
+  onAction:(action:RecurringAction)=>string;
+  onSelect:(row:HistoryRow)=>void;
 }) {
   const { accountOptions, accountLabel } = useAccountDirectory();
+  const allAccounts=React.useContext(AccountDirectory);
   const { categories, expenses, incomes, allHistoryCats } = React.useContext(CategoryDirectory);
   const ruleCategoriesActive = (r: Rule) => r.kind === 'transfer' ? Number(r.fee) <= 0 || !!resolveFeeCategory(categories,r.feeCategory) : canUseCategory(categories,r.category,r.kind === 'income' ? 'income' : 'expense');
   const ruleAccountsActive = (r: Rule) => accountOptions.some(a => a.value === r.account) && (r.kind !== 'transfer' || accountOptions.some(a => a.value === r.target) && r.account !== r.target);
   const [form, setForm] = useState<Rule | null>(null),
-    [detail, setDetail] = useState<Rule | null>(null),
+    [detailId, setDetailId] = useState<string | null>(null),
     [status, setStatus] = useState('all'),
     [error, setError] = useState(''),
     [backfill, setBackfill] = useState<string[] | null>(null),
     [selected, setSelected] = useState<string[]>([]),
     [del, setDel] = useState(false);
+  const detail=rules.find(r=>r.id===detailId)??null;
   const baseline = useRef('');
+  const previewDay=useRef('');
+  const submitting=useRef(false);
+  const closeRef=useRef<HTMLButtonElement>(null);
+  const detailCloseRef=useRef<HTMLButtonElement>(null);
+  const returnFocus=useRef<HTMLElement|null>(null);
+  const openForm=!!form,openDetail=!!detail;
+  useEffect(()=>{
+    if(openForm)closeRef.current?.focus();
+    else if(openDetail)detailCloseRef.current?.focus();
+    else if(returnFocus.current){const el=returnFocus.current;returnFocus.current=null;if(el.isConnected)el.focus({preventScroll:true});}
+  },[openForm,openDetail]);
+  const closeDetail=()=>{setDetailId(null);setError('');setDel(false);};
   const [feeReplacement, setFeeReplacement] = useState(false);
   const update = (patch: Partial<Rule>) => setForm(old => old ? {
     ...old,
@@ -530,9 +497,11 @@ function Recurring({
       ...r
     } : { ...blankRule(), feeCategory: resolveFeeCategory(categories,feePreference) ?? '', account: accountOptions[0]?.value ?? '', target: accountOptions[1]?.value ?? '' };
     baseline.current = JSON.stringify(v);
+    submitting.current=false;
+    if(!returnFocus.current)returnFocus.current=document.activeElement as HTMLElement;
     setFeeReplacement(!resolveFeeCategory(categories,v.feeCategory));
     setForm(v);
-    setDetail(null);
+    setDetailId(null);
     setError('');
     setBackfill(null);
   };
@@ -540,71 +509,55 @@ function Recurring({
     if (form && JSON.stringify(form) !== baseline.current && !window.confirm('Bỏ thay đổi chưa lưu?')) return;
     setForm(null);
     setBackfill(null);
+    setError('');
   };
-  const commit = (r: Rule, dates: string[]) => {
-    if (!ruleAccountsActive(r)) { setError('Khôi phục hoặc chọn tài khoản đang hoạt động trước khi lưu.'); setBackfill(null); return; }
-    if (!ruleCategoriesActive(r)) { setError('Khôi phục hoặc chọn danh mục đang hoạt động trước khi lưu.'); setBackfill(null); return; }
-    const today = localDate(),
-      generated = [...new Set([...r.generated, ...dates])];
-    let next = schedule(r, today).next;
-    if (next === today && (generated.includes(today) || r.id)) next = schedule(r, localDate(1)).next;
-    const v: Rule = {
-      ...r,
-      id: r.id || 'rule-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-      generated,
-      next,
-      status: next ? r.status : 'ended'
-    };
-    if (dates.length) { const failure = onGenerate(r, dates); if (failure) { setError(failure); setBackfill(null); return; } }
-    onChange(old => [...old.filter(x => x.id !== v.id), v]);
-    if (r.kind === 'transfer' && Number(r.fee)>0 && feeReplacement) onFeePreference(r.feeCategory);
-    setForm(null);
-    setBackfill(null);
-    setDetail(null);
+  const commit=(r:Rule,selectedDates:string[])=>{
+    if(submitting.current)return;
+    const today=localDate();
+    if(!r.id&&backfill&&previewDay.current!==today){
+      const plan=planCreation(r,today);
+      if(plan.error){setBackfill(null);setError(plan.error);return;}
+      previewDay.current=today;setBackfill(plan.past);setSelected(old=>old.filter(d=>plan.past.includes(d)));
+      setError('Ngày đã thay đổi. Kiểm tra lại các kỳ trước khi xác nhận.');return;
+    }
+    const action:RecurringAction=r.id?{type:'edit',rule:r}:{type:'create',rule:{...r,id:'rule-'+crypto.randomUUID()},selected:selectedDates};
+    submitting.current=true;
+    const failure=onAction(action);
+    if(failure){submitting.current=false;setError(failure);return;}
+    if(r.kind==='transfer'&&Number(r.fee)>0&&feeReplacement)onFeePreference(r.feeCategory);
+    setForm(null);setBackfill(null);setDetailId(null);setError('');
   };
-  const submit = (e: React.FormEvent) => {
+  const submit=(e:React.FormEvent)=>{
     e.preventDefault();
-    if (!form) return;
-    const r = form,
-      n = Number(r.amount),
-      i = Number(r.interval),
-      fee = Number(r.fee || 0);
-    if (!Number.isSafeInteger(n) || n <= 0 || !Number.isSafeInteger(i) || i <= 0 || i > 10000 || !r.start || r.end && r.end < r.start || !accountOptions.some(a => a.value === r.account) || (r.kind === 'transfer' ? !accountOptions.some(a => a.value === r.target) || r.account === r.target || !Number.isSafeInteger(fee) || fee < 0 || !Number.isSafeInteger(n + fee) || fee > 0 && !flattenCategories(expenses).some(c => c.id === r.feeCategory) : !flattenCategories(r.kind === 'income' ? incomes : expenses).some(c => c.id === r.category))) {
-      setError('Kiểm tra số tiền, tài khoản, danh mục, chu kỳ và ngày.');
-      return;
+    if(!form||submitting.current)return;
+    const reason=validateRule(form,allAccounts,categories);
+    if(reason){setError(reason);return;}
+    if(!form.id){
+      const today=localDate(),plan=planCreation(form,today);
+      if(plan.error){setError(plan.error);return;}
+      if(plan.past.length){previewDay.current=today;setBackfill(plan.past);setSelected([]);setError('');return;}
     }
-    const plan = schedule(r);
-    if (!r.id && plan.past.length) {
-      setBackfill(plan.past);
-      setSelected([]);
-      return;
-    }
-    commit(r, !r.id && plan.next === localDate() ? [plan.next] : []);
+    commit(form,[]);
   };
-  const changeStatus = (r: Rule) => {
-    if (r.status === 'paused' && (!ruleAccountsActive(r) || !ruleCategoriesActive(r))) return;
-    const next = r.status === 'paused' ? schedule(r, localDate(1)).next : r.next;
-    const v: Rule = {
-      ...r,
-      next,
-      status: r.status === 'active' ? 'paused' : next ? 'active' : 'ended'
-    };
-    onChange(old => old.map(x => x.id === r.id ? v : x));
-    setDetail(v);
+  const changeStatus=(r:Rule)=>{
+    if(r.status==='paused'&&(!ruleAccountsActive(r)||!ruleCategoriesActive(r)))return;
+    const failure=onAction({type:r.status==='active'?'pause':'resume',id:r.id});
+    setError(failure);
   };
   const visible = rules.filter(r => status === 'all' || r.status === status).sort((a, b) => (a.status === 'active' ? 0 : a.status === 'paused' ? 1 : 2) - (b.status === 'active' ? 0 : b.status === 'paused' ? 1 : 2) || (a.next || '9999').localeCompare(b.next || '9999'));
   return <div className="mk-recurring"><div className="mk-recurring-top"><div><h2>Giao dịch định kỳ</h2><small>Tự động ghi nhận khi đến kỳ</small></div><button className="mk-primary" disabled={!accountOptions.length} onClick={() => startForm()}><Plus size={18} />Thêm</button></div>{!accountOptions.length && <p className="mk-warning"><Info size={18} />Thêm hoặc khôi phục tài khoản trong mục Tài khoản trước khi tạo định kỳ.</p>}<div className="mk-recurring-tabs">{[['all', 'Tất cả'], ['active', 'Hoạt động'], ['paused', 'Tạm dừng'], ['ended', 'Kết thúc']].map(([v, l]) => <button key={v} className={status === v ? 'chosen' : ''} onClick={() => setStatus(v)}>{l}</button>)}</div><div className="mk-recurring-scroll" tabIndex={0} aria-label="Danh sách định kỳ">{visible.length ? visible.map(r => <button className="mk-card mk-rule-card" key={r.id} onClick={() => {
-        setDetail(r);
-        setDel(false);
+        returnFocus.current=document.activeElement as HTMLElement;
+        setDetailId(r.id);
+        setError('');setDel(false);
       }}><div className="mk-rule-top"><span className={'mk-icon ' + (allHistoryCats.find(c => c.id === r.category)?.tone ?? 'oat')}><Calendar size={20} /></span><div><b>{ruleName(r, allHistoryCats)}</b><small>{allHistoryCats.find(c => c.id === (r.kind === 'transfer' ? Number(r.fee)>0 ? r.feeCategory : '' : r.category))?.archived ? 'Danh mục đã lưu trữ · ' : ''}{r.kind === 'transfer' ? accountLabel(r.account) + ' → ' + accountLabel(r.target) : accountLabel(r.account)} · {ruleFrequency(r)}</small></div><strong className={r.kind === 'expense' ? 'redText' : r.kind === 'income' ? 'greenText' : ''}>{r.kind === 'expense' ? '−' : r.kind === 'income' ? '+' : ''}{money(Number(r.amount))}</strong></div><div className="mk-rule-bottom"><span className={'mk-rule-status ' + r.status}>{ruleStatus(r)}</span><small>{r.status === 'active' ? 'Kỳ tiếp theo: ' + prettyDate(r.next) : r.status === 'paused' ? 'Không tự động ghi nhận' : 'Đã hoàn tất'}</small><ChevronRight size={16} /></div></button>) : <div className="mk-card mk-history-empty"><NekoMascot mood="curious" className="mk-neko-empty" /><h2>Chưa có quy tắc</h2><p>Thêm giao dịch định kỳ để giảm thao tác nhập liệu.</p><button className="mk-primary" disabled={!accountOptions.length} onClick={() => startForm()}>Thêm định kỳ</button></div>}</div>
- {detail && <div className="mk-overlay mk-detail-overlay" onClick={() => setDetail(null)}><section className="mk-detail-panel" role="dialog" aria-modal="true" aria-label="Chi tiết định kỳ" onClick={e => e.stopPropagation()}><div className="mk-section"><h2>Chi tiết định kỳ</h2><button aria-label="Đóng" onClick={() => setDetail(null)}><X /></button></div><div className="mk-detail-hero"><Calendar size={28} /><span>{ruleName(detail, allHistoryCats)}</span><strong>{money(Number(detail.amount))}</strong><span className={'mk-rule-status ' + detail.status}>{ruleStatus(detail)}</span></div><dl className="mk-detail-fields"><dt>Tần suất</dt><dd>{ruleFrequency(detail)}</dd><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{detail.kind === 'transfer' ? <><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí</dt><dd>{money(Number(detail.fee || 0))}</dd>{Number(detail.fee)>0 && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c=>c.id===detail.feeCategory)?.path ?? '—'}{allHistoryCats.find(c=>c.id===detail.feeCategory)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.category)?.path}{allHistoryCats.find(c => c.id === detail.category)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}<dt>Bắt đầu</dt><dd>{prettyDate(detail.start)}</dd><dt>Kết thúc</dt><dd>{detail.end ? prettyDate(detail.end) : 'Không giới hạn'}</dd><dt>Kỳ tiếp theo</dt><dd>{detail.status === 'active' ? prettyDate(detail.next) : '—'}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl><div><h3>Lịch sử đã tạo</h3>{detail.generated.length ? detail.generated.map(d => <p key={d}>{prettyDate(d)} · Đã ghi nhận</p>) : <p>Chưa có giao dịch được tạo.</p>}</div>{del ? <div className="mk-delete-confirm"><h3>Xóa quy tắc?</h3><p>Các giao dịch đã tạo vẫn được giữ nguyên.</p><div className="mk-detail-actions"><button onClick={() => setDel(false)}>Hủy</button><button className="mk-delete-button" onClick={() => {
-              onChange(old => old.filter(r => r.id !== detail.id));
-              setDetail(null);
+ {detail && <div className="mk-overlay mk-detail-overlay" onClick={closeDetail}><section className="mk-detail-panel" role="dialog" aria-modal="true" aria-label="Chi tiết định kỳ" onClick={e=>e.stopPropagation()} onKeyDown={e=>{trapDialogTab(e);if(e.key==='Escape'){if(del)setDel(false);else closeDetail();}}}><div className="mk-section"><h2>Chi tiết định kỳ</h2><button ref={detailCloseRef} aria-label="Đóng" onClick={closeDetail}><X /></button></div><div className="mk-detail-hero"><Calendar size={28} /><span>{ruleName(detail, allHistoryCats)}</span><strong>{money(Number(detail.amount))}</strong><span className={'mk-rule-status ' + detail.status}>{ruleStatus(detail)}</span></div><dl className="mk-detail-fields"><dt>Tần suất</dt><dd>{ruleFrequency(detail)}</dd><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{detail.kind === 'transfer' ? <><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí</dt><dd>{money(Number(detail.fee || 0))}</dd>{Number(detail.fee)>0 && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c=>c.id===detail.feeCategory)?.path ?? '—'}{allHistoryCats.find(c=>c.id===detail.feeCategory)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.category)?.path}{allHistoryCats.find(c => c.id === detail.category)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}<dt>Bắt đầu</dt><dd>{prettyDate(detail.start)}</dd><dt>Kết thúc</dt><dd>{detail.end ? prettyDate(detail.end) : 'Không giới hạn'}</dd><dt>Kỳ tiếp theo</dt><dd>{detail.status === 'active' ? prettyDate(detail.next) : '—'}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl><div className="mk-occurrence-history"><h3>Lịch sử đã tạo</h3>{detail.generated.length?detail.generated.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>{
+    const row=rows.find(r=>r.id===item.transactionId);
+    return row?<button type="button" key={item.date} className="mk-occurrence-link" onClick={()=>{const trigger=returnFocus.current;closeDetail();returnFocus.current=null;trigger?.focus({preventScroll:true});onSelect(row);}}><span>{prettyDate(item.date)} · Đã ghi nhận</span><ChevronRight size={18}/></button>:<p key={item.date}>{prettyDate(item.date)} · Giao dịch đã xóa</p>;
+  }):<p>Chưa có giao dịch được tạo.</p>}</div>{error&&<p role="alert" className="redText">{error}</p>}{del ? <div className="mk-delete-confirm"><h3>Xóa quy tắc?</h3><p>Các giao dịch đã tạo vẫn được giữ nguyên.</p><div className="mk-detail-actions"><button onClick={() => setDel(false)}>Hủy</button><button className="mk-delete-button" onClick={() => {
+              const failure=onAction({type:'delete',id:detail.id});
+              if(failure)setError(failure);else closeDetail();
             }}>Xác nhận xóa</button></div></div> : <div className="mk-detail-actions">{detail.status !== 'ended' && <><button className="mk-primary" disabled={!accountOptions.length} onClick={() => startForm(detail)}><Pencil size={18} /> Chỉnh sửa</button><button disabled={detail.status === 'paused' && (!ruleAccountsActive(detail) || !ruleCategoriesActive(detail))} onClick={() => changeStatus(detail)}>{detail.status === 'active' ? 'Tạm dừng' : 'Tiếp tục'}</button>{detail.status === 'paused' && !ruleAccountsActive(detail) && <p className="mk-warning">Khôi phục hoặc đổi tài khoản đã lưu trữ trước khi tiếp tục.</p>}{detail.status === 'paused' && !ruleCategoriesActive(detail) && <p className="mk-warning">Khôi phục hoặc đổi danh mục đã lưu trữ trước khi tiếp tục.</p>}</>}<button className="mk-detail-delete" onClick={() => setDel(true)}><Trash2 size={18} /> Xóa quy tắc</button></div>}</section></div>}
- {form && <div className="mk-overlay" onClick={close}><form className="mk-dialog mk-recurring-form" role="dialog" aria-modal="true" aria-label="Quy tắc định kỳ" onClick={e => e.stopPropagation()} onSubmit={submit}><div className="mk-section"><h2>{form.id ? 'Chỉnh sửa định kỳ' : 'Thêm định kỳ'}</h2><button type="button" aria-label="Đóng" onClick={close}><X /></button></div>{backfill ? <><h3>Các kỳ đã qua</h3><p>Chọn các kỳ cần ghi nhận. Bỏ qua những kỳ đã nhập thủ công.</p><div className="mk-backfill"><button type="button" onClick={() => setSelected(selected.length === backfill.length ? [] : backfill)}>{selected.length === backfill.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</button>{backfill.map(d => <label key={d}><input type="checkbox" checked={selected.includes(d)} onChange={e => setSelected(old => e.target.checked ? [...old, d] : old.filter(v => v !== d))} />{prettyDate(d)} · {money(Number(form.amount))}</label>)}</div><button type="button" className="mk-primary" onClick={() => commit(form, [...selected, ...(schedule(form).next === localDate() ? [localDate()] : [])])}>Xác nhận ({selected.length} kỳ quá khứ)</button><button type="button" onClick={() => setBackfill(null)}>Quay lại</button></> : <><div className="mk-types">{[['expense', 'Chi tiêu'], ['income', 'Thu nhập'], ['transfer', 'Chuyển khoản']].map(([v, l]) => <button type="button" key={v} disabled={v === 'transfer' && accountOptions.length < 2} className={form.kind === v ? 'active' : ''} onClick={() => update({
-              kind: v,
-              category: ''
-            })}>{l}</button>)}</div>{accountOptions.length < 2 && <small>Chuyển khoản cần ít nhất 2 tài khoản hoạt động.</small>}<label className="mk-amount-box">Số tiền<div className="mk-amount-field"><input inputMode="numeric" aria-label="Số tiền" value={formatDigits(form.amount)} placeholder="0" onChange={e => update({
+ {form && <div className="mk-overlay" onClick={close}><form className="mk-dialog mk-recurring-form" role="dialog" aria-modal="true" aria-label="Quy tắc định kỳ" onClick={e=>e.stopPropagation()} onSubmit={submit} onKeyDown={e=>{trapDialogTab(e);if(e.key==='Escape')close();}}><div className="mk-section"><h2>{form.id ? 'Chỉnh sửa định kỳ' : 'Thêm định kỳ'}</h2><button ref={closeRef} type="button" aria-label="Đóng" onClick={close}><X /></button></div>{backfill ? <><h3>Các kỳ đã qua</h3><p>Chọn các kỳ cần ghi nhận. Bỏ qua những kỳ đã nhập thủ công.</p><div className="mk-backfill"><button type="button" onClick={() => setSelected(selected.length === backfill.length ? [] : backfill)}>{selected.length === backfill.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</button>{backfill.map(d => <label key={d}><input type="checkbox" checked={selected.includes(d)} onChange={e => setSelected(old => e.target.checked ? [...old, d] : old.filter(v => v !== d))} />{prettyDate(d)} · {money(Number(form.amount))}</label>)}</div><button type="button" className="mk-primary" onClick={()=>commit(form,selected)}>Xác nhận ({selected.length} kỳ quá khứ)</button><button type="button" onClick={()=>{setBackfill(null);setError('');}}>Quay lại</button>{error&&<p role="alert" className="redText">{error}</p>}</> : <><div className="mk-types">{[['expense', 'Chi tiêu'], ['income', 'Thu nhập'], ['transfer', 'Chuyển khoản']].map(([v, l]) => <button type="button" key={v} disabled={v === 'transfer' && accountOptions.length < 2} className={form.kind === v ? 'active' : ''} onClick={()=>{if(v!==form.kind)update({kind:v,category:''});}}>{l}</button>)}</div>{accountOptions.length < 2 && <small>Chuyển khoản cần ít nhất 2 tài khoản hoạt động.</small>}<label className="mk-amount-box">Số tiền<div className="mk-amount-field"><input inputMode="numeric" aria-label="Số tiền" value={formatDigits(form.amount)} placeholder="0" onChange={e => update({
                 amount: e.target.value.replace(/\D/g, '')
               })} /><span>₫</span></div></label><MonekoSelect label={form.kind === 'transfer' ? 'Tài khoản nguồn' : 'Tài khoản'} value={form.account} options={accountOptions} onChange={v => update({
             account: v,
@@ -625,15 +578,14 @@ function Recurring({
                 start: e.target.value
               })} /></label><label>Ngày kết thúc (không bắt buộc)<input type="date" min={form.start} value={form.end} onChange={e => update({
                 end: e.target.value
-              })} /></label><small>Tự động ghi nhận khi đến kỳ. {form.id ? 'Thay đổi chỉ áp dụng cho kỳ chưa phát sinh.' : 'Nếu bắt đầu hôm nay, tạo giao dịch ngay.'}</small></div>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" type="submit">Lưu quy tắc</button></>}</form></div>}</div>;
+              })} /></label><small>Tự động ghi nhận khi đến kỳ trong phiên prototype. {form.id ? 'Kỳ đến hạn hôm nay dùng cấu hình cũ; thay đổi áp dụng từ kỳ sau hôm nay.' : 'Nếu hôm nay là kỳ đến hạn, tạo giao dịch ngay.'}</small></div>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" type="submit">Lưu quy tắc</button></>}</form></div>}</div>;
 }
 function History({
   rows,
   onAdd,
   onSelect,
   rules,
-  onRulesChange,
-  onGenerate,
+  onRuleAction,
   feePreference,
   onFeePreference
 }: {
@@ -643,8 +595,7 @@ function History({
   onAdd: () => void;
   onSelect: (r: HistoryRow) => void;
   rules: Rule[];
-  onRulesChange: React.Dispatch<React.SetStateAction<Rule[]>>;
-  onGenerate: (r: Rule, dates: string[]) => string | undefined;
+  onRuleAction:(action:RecurringAction)=>string;
 }) {
   const { allAccountOptions: accountOptions, accountLabel } = useAccountDirectory();
   const { categories, expenses, incomes, allHistoryCats } = React.useContext(CategoryDirectory);
@@ -725,7 +676,7 @@ function History({
   const visible = filterTransactions(rows,month,query,filter,categories);
   const { income, expense } = summarizeRows(visible, r => feeMatches(r, filter, categories));
   const days = [...new Set(visible.map(r => r.date))];
-  return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => setTab('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} onChange={onRulesChange} onGenerate={onGenerate} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
+  return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => setTab('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
  <section className="mk-card mk-history-period"><div className="mk-period-bar mk-period-compact"><button type="button" aria-label="Tháng trước" disabled={custom} onClick={() => shift(-1)}><ChevronRight size={20} style={{
               transform: 'rotate(180deg)'
             }} /></button><div className="mk-month-root" ref={monthRoot}><button ref={monthButton} className="mk-month-button" aria-label="Chọn tháng và năm" aria-expanded={monthOpen} onClick={() => {
@@ -1011,17 +962,28 @@ export const OverviewResponsive = () => {
   const [target, setTarget] = useState('bank-1');
   const [date, setDate] = useState(localDate());
   const [note, setNote] = useState('');
-  const [rows, setRows] = useState(initial);
+  const [ledger,setLedger]=useState<RecurringLedger<HistoryRow>>(()=>({rows:initial,rules:mockRules()}));
+  const ledgerRef=useRef(ledger);
+  const commitLedger=useCallback((next:RecurringLedger<HistoryRow>)=>{
+    if(next===ledgerRef.current)return;
+    ledgerRef.current=next;setLedger(next);
+  },[]);
+  const {rows,rules}=ledger;
+  const setRows=(next:HistoryRow[]|((old:HistoryRow[])=>HistoryRow[]))=>{
+    const current=ledgerRef.current;
+    commitLedger({...current,rows:typeof next==='function'?next(current.rows):next});
+  };
+  const [businessDay,setBusinessDay]=useState(localDate);
+  const [recurringErrors,setRecurringErrors]=useState<{id:string;message:string}[]>([]);
   const balances = calculateBalances(rows, accounts);
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
-  const [rules, setRules] = useState<Rule[]>(mockRules);
   const categoryRefs = categoryReferences(rows, rules);
   const changeCategory = (change: CategoryChange) => {
     const result = applyCategoryChange(categories, change, categoryRefs);
     if (!result.error) setCategories(result.categories);
     return result.error;
   };
-  const currentMonth = localDate().slice(0, 7);
+  const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
   const [currentYear, currentMonthNumber] = currentMonth.split('-');
   const [message, setMessage] = useState('');
@@ -1067,7 +1029,7 @@ export const OverviewResponsive = () => {
       amount: delta, date: original?.date ?? localDate().split('-').reverse().join('/'),
       note: reason, Icon: SlidersHorizontal
     };
-    const result=validateLedgerUpdate(rows,next,accounts,original?.id);
+    const result=validateLedgerUpdate(ledgerRef.current.rows,next,accounts,original?.id);
     if(!result.rows)return result.error;
     setRows(result.rows);
     setAdjustment(null);
@@ -1136,29 +1098,35 @@ export const OverviewResponsive = () => {
     setDetail(null);
     setDialog(true);
   };
-  const generateRecurring = (r: Rule, dates: string[]) => {
-    if (r.kind === 'transfer' ? Number(r.fee) > 0 && !resolveFeeCategory(categories,r.feeCategory) : !canUseCategory(categories,r.category,r.kind === 'income' ? 'income' : 'expense')) return 'Khôi phục hoặc chọn danh mục đang hoạt động.';
-    if (!isActiveAccount(r.account) || r.kind === 'transfer' && (!isActiveAccount(r.target) || r.target === r.account)) return 'Khôi phục hoặc chọn tài khoản đang hoạt động.';
-    const cat = allHistoryCats.find(c => c.id === r.category),
-      n = Number(r.amount),
-      fee = r.kind === 'transfer' ? Number(r.fee || 0) : 0;
-    const generated: HistoryRow[] = dates.map(d => ({
-      id:newTransactionId(),
-      name: ruleName(r, allHistoryCats),
-      kind: r.kind,
-      account: r.account,
-      source: r.account,
-      target: r.kind === 'transfer' ? r.target : undefined,
-      amount: r.kind === 'expense' ? -n : n,
-      categoryId: r.kind === 'transfer' ? undefined : r.category,
-      fee,
-      feeCategoryId: fee ? r.feeCategory : undefined,
-      note: r.note,
-      date: prettyDate(d),
-      Icon: r.kind === 'transfer' ? ArrowLeftRight : cat?.Icon ?? Wallet
-    }));
-    if (!safeLedger([...generated, ...rows], accounts)) return precisionError;
-    setRows(old => sortTransactions([...generated,...old]));
+  const recurringContext=useCallback((today:string):RecurringContext<HistoryRow>=>{
+    const {allHistoryCats:cats}=getCategoryDirectory(categories);
+    return {today,accounts,categories,makeRow:(r,d,id)=>{
+      const cat=cats.find(c=>c.id===r.category),n=Number(r.amount),fee=r.kind==='transfer'?Number(r.fee||0):0;
+      return {id,name:ruleName(r,cats),kind:r.kind,account:r.account,source:r.account,target:r.kind==='transfer'?r.target:undefined,
+        amount:r.kind==='expense'?-n:n,categoryId:r.kind==='transfer'?undefined:r.category,fee,feeCategoryId:fee?r.feeCategory:undefined,
+        note:r.note,date:prettyDate(d),Icon:r.kind==='transfer'?ArrowLeftRight:cat?.Icon??Wallet};
+    }};
+  },[accounts,categories]);
+  const syncRecurring=useCallback(()=>{
+    const today=localDate();setBusinessDay(today);
+    const result=processRecurring(ledgerRef.current,recurringContext(today));
+    commitLedger(result.ledger);
+    setRecurringErrors(old=>JSON.stringify(old)===JSON.stringify(result.errors)?old:result.errors);
+  },[commitLedger,recurringContext]);
+  useEffect(()=>{
+    syncRecurring();
+    const timer=window.setInterval(syncRecurring,30000);
+    const foreground=()=>{if(document.visibilityState==='visible')syncRecurring();};
+    window.addEventListener('focus',syncRecurring);document.addEventListener('visibilitychange',foreground);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',syncRecurring);document.removeEventListener('visibilitychange',foreground);};
+  },[syncRecurring]);
+  const ruleAction=(action:RecurringAction)=>{
+    const today=localDate(),result=applyRecurringAction(ledgerRef.current,action,recurringContext(today));
+    if(result.error)return result.error;
+    commitLedger(result.ledger);setBusinessDay(today);
+    const id=action.type==='create'||action.type==='edit'?action.rule.id:action.id;
+    setRecurringErrors(old=>old.filter(e=>e.id!==id));
+    return '';
   };
   const removeDetail = () => {
     if (!detail || !rowAccountsActive(detail)) return;
@@ -1237,7 +1205,7 @@ export const OverviewResponsive = () => {
       date: date.split('-').reverse().join('/'),
       Icon: kind === 'transfer' ? ArrowLeftRight : selectedCategory!.Icon
     };
-    const result=validateLedgerUpdate(rows,newRow,accounts,editing?.id);
+    const result=validateLedgerUpdate(ledgerRef.current.rows,newRow,accounts,editing?.id);
     if(!result.rows){setError(result.error);return;}
     savingRef.current = true;
     setSaving(true);
@@ -1257,7 +1225,7 @@ export const OverviewResponsive = () => {
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><div className="mk"><aside className="mk-side"><Logo /><p className="mk-tag">Money made simple.</p><nav>{nav.map(({
           label,
           Icon
-        }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={20} />{label}</button>)}</nav><button className={"mk-settings" + (view === "Cài đặt" || view === "Danh mục" ? " active" : "")} onClick={() => show('Cài đặt')}><Settings size={20} />Cài đặt</button></aside><main className={"mk-main " + (view === "Giao dịch" ? "mk-history-main" : view === "Tài khoản" ? "mk-accounts-main" : "mk-overview-main")}><header><div><div className="mk-mobile"><Logo /><button aria-label="Cài đặt" onClick={() => show('Cài đặt')}><Settings size={24} /></button></div><h1>{['Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(view) ? view : 'Tổng quan'}</h1><p>{view === 'Giao dịch' ? 'Theo dõi và tra cứu các khoản thu chi của bạn.' : view === 'Tài khoản' ? 'Quản lý tiền và số dư theo từng tài khoản.' : view === 'Cài đặt' ? 'Quản lý tùy chọn của bạn.' : view === 'Danh mục' ? 'Tùy chỉnh danh mục thu nhập và chi tiêu.' : 'Tháng ' + Number(currentMonthNumber) + ', ' + currentYear + ' · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.'}</p></div><button className="mk-primary mk-desktop" onClick={open}><Plus size={20} />Thêm giao dịch</button></header>{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRulesChange={setRules} onGenerate={generateRecurring} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <><section className="mk-summary"><button className="mk-balance" onClick={() => show('Tài khoản')}><div className="mk-eyebrow"><Wallet size={20} />Tổng số dư<ChevronRight size={20} /></div><div className="mk-balance-brand"><div className="mk-balance-data"><strong>{money(totalBalance)}</strong><span>{accountOptions.length} tài khoản · Số dư hiện tại</span></div><NekoMascot mood="calm" className="mk-neko-balance" /></div></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon green"><ArrowDownLeft size={20} /></span>Thu nhập</div><strong className="greenText">{money(monthlySummary.income)}</strong><span>Tháng này</span></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon red"><ArrowUpRight size={20} /></span>Chi tiêu</div><strong className="redText">{money(monthlySummary.expense)}</strong><span>Tháng này</span></button></section><div className="mk-details"><section className="mk-card"><div className="mk-section"><h2>Ngân sách</h2><button onClick={() => show('Phân tích')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">Dữ liệu ngân sách minh họa · Chưa đồng bộ giao dịch</p>{[{
+        }) => <button key={label} className={view === label ? 'active' : ''} onClick={() => show(label)}><Icon size={20} />{label}</button>)}</nav><button className={"mk-settings" + (view === "Cài đặt" || view === "Danh mục" ? " active" : "")} onClick={() => show('Cài đặt')}><Settings size={20} />Cài đặt</button></aside><main className={"mk-main " + (view === "Giao dịch" ? "mk-history-main" : view === "Tài khoản" ? "mk-accounts-main" : "mk-overview-main")}><header><div><div className="mk-mobile"><Logo /><button aria-label="Cài đặt" onClick={() => show('Cài đặt')}><Settings size={24} /></button></div><h1>{['Giao dịch', 'Tài khoản', 'Cài đặt', 'Danh mục'].includes(view) ? view : 'Tổng quan'}</h1><p>{view === 'Giao dịch' ? 'Theo dõi và tra cứu các khoản thu chi của bạn.' : view === 'Tài khoản' ? 'Quản lý tiền và số dư theo từng tài khoản.' : view === 'Cài đặt' ? 'Quản lý tùy chọn của bạn.' : view === 'Danh mục' ? 'Tùy chỉnh danh mục thu nhập và chi tiêu.' : 'Tháng ' + Number(currentMonthNumber) + ', ' + currentYear + ' · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.'}</p></div><button className="mk-primary mk-desktop" onClick={open}><Plus size={20} />Thêm giao dịch</button></header>{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}{view === 'Giao dịch' ? <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} /> : view === 'Tài khoản' ? <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} /> : view === 'Cài đặt' ? <SettingsEntry onCategories={() => show('Danh mục')} /> : view === 'Danh mục' ? <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} /> : <><section className="mk-summary"><button className="mk-balance" onClick={() => show('Tài khoản')}><div className="mk-eyebrow"><Wallet size={20} />Tổng số dư<ChevronRight size={20} /></div><div className="mk-balance-brand"><div className="mk-balance-data"><strong>{money(totalBalance)}</strong><span>{accountOptions.length} tài khoản · Số dư hiện tại</span></div><NekoMascot mood="calm" className="mk-neko-balance" /></div></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon green"><ArrowDownLeft size={20} /></span>Thu nhập</div><strong className="greenText">{money(monthlySummary.income)}</strong><span>Tháng này</span></button><button className="mk-metric" onClick={() => show('Phân tích')}><div className="mk-eyebrow"><span className="mk-icon red"><ArrowUpRight size={20} /></span>Chi tiêu</div><strong className="redText">{money(monthlySummary.expense)}</strong><span>Tháng này</span></button></section><div className="mk-details"><section className="mk-card"><div className="mk-section"><h2>Ngân sách</h2><button onClick={() => show('Phân tích')}>Xem tất cả <ChevronRight size={16} /></button></div><p className="mk-sub">Dữ liệu ngân sách minh họa · Chưa đồng bộ giao dịch</p>{[{
               name: 'Mua sắm',
               used: 1800000,
               max: 1500000,
