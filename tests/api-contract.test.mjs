@@ -11,7 +11,7 @@ test('DUC-20 deterministic fixture, JSON-only snapshot, isolation and reset',()=
   const a=createMockLedgerStore(clock),b=createMockLedgerStore(clock);
   assert.equal(API_PATHS.snapshot,'/api/v1/ledger');
   const before=a.read();assert.deepEqual(before,b.read());
-  assert.deepEqual(JSON.parse(JSON.stringify(before)),JSON.parse(JSON.stringify(b.read())));
+  assert.deepEqual(JSON.parse(JSON.stringify(before)),before);
   assert.equal(before.transactions[0].date,'2026-12-04');assert.equal(before.transactions[0].icon,'Coffee');
   before.accounts[0].label='Changed outside';before.rules[0].generated.length=0;
   assert.deepEqual(a.read(),b.read());
@@ -20,7 +20,7 @@ test('DUC-20 deterministic fixture, JSON-only snapshot, isolation and reset',()=
 });
 test('DUC-20 invalid request shape and unsafe integer never mutate state',()=>{
   const s=createMockLedgerStore(clock),before=s.read();
-  for(const body of [null,[],{}, {type:'unknown'}, {type:'transaction.save',id:'qa',draft:tx({amount:1.25})},{type:'transaction.save',id:'qa',draft:tx({amount:9007199254740992})},{type:'transaction.save',id:'qa',draft:tx({date:'2026-02-30'})},{type:'transaction.save',id:'qa',draft:tx({Icon:'Wallet'})},{type:'rule.action',action:{type:'create',rule:{...rule(),generated:[]},selected:[]}}]){
+  for(const body of [null,[],{}, {type:'unknown'}, {type:'transaction.save',id:'qa',draft:tx({amount:1.25})},{type:'transaction.save',id:'qa',draft:tx({amount:9007199254740992})},{type:'transaction.save',id:'qa',draft:tx({date:'2026-02-30'})},{type:'transaction.save',id:'qa',draft:tx({Icon:'Wallet'})},{type:'rule.action',action:{type:'create',rule:{...rule(),generated:[]},selected:[]}},{type:'account.save',draft:{label:'QA',type:'cash',openingBalance:0,icon:'constructor',tone:'green',note:''}},{type:'category.change',change:{action:'save',record:{id:'qa',type:'expense',parentId:null,value:'QA',icon:'constructor',tone:'green',order:0,archived:false}}}]){
     assert.equal(failure(s.execute(body)).code,'INVALID_BODY');assert.deepEqual(s.read(),before);
   }
 });

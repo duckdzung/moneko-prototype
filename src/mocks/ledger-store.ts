@@ -16,7 +16,10 @@ type StoreState = { accounts: StoredAccount[]; categories: CategoryRecord[]; row
 export type Clock = () => number;
 const localDate = (iso: string) => iso.split('-').reverse().join('/');
 const toDraft = (d: TransactionInput): TransactionDraft => ({ kind:d.kind, amount:String(d.amount), account:d.account, target:d.target, category:d.category, date:d.date, fee:d.fee ? String(d.fee) : '', feeCategory:d.feeCategory });
-const toRule = (r: RuleInput): Rule => ({ ...toDraft({...r,date:r.start}), id:r.id, note:r.note, interval:String(r.interval), unit:r.unit, start:r.start,end:r.end,status:'active',next:'',generated:[] });
+const toRule = (r: RuleInput): Rule => {
+  const { date: _date, ...draft } = toDraft({...r,date:r.start});
+  return {...draft,id:r.id,note:r.note,interval:String(r.interval),unit:r.unit,start:r.start,end:r.end,status:'active',next:'',generated:[]};
+};
 function ruleDto(r: Rule): RuleDto {
   return { id:r.id, kind:r.kind as RuleDto['kind'], amount:Number(r.amount), account:r.account, target:r.target, category:r.category, fee:Number(r.fee || 0), feeCategory:r.feeCategory, note:r.note, interval:Number(r.interval), unit:r.unit as RuleDto['unit'],start:r.start,end:r.end,status:r.status,next:r.next,generated:r.generated };
 }
@@ -101,7 +104,8 @@ function apply(s: StoreState,c: LedgerCommand,today: string): Applied {
   }
 }
 function snapshot(s: StoreState, revision: number): LedgerSnapshot {
-  return structuredClone({version:API_VERSION,revision,businessDay:s.businessDay,accounts:s.accounts.map(({value,...a})=>({...a,id:value})),categories:s.categories,transactions:s.rows.map(r=>({...r,date:isoDate(r.date)})),rules:s.rules.map(ruleDto),recurringErrors:s.recurringErrors,balances:calculateBalances(s.rows,s.accounts),totals:summarizeRows(s.rows)});
+  // Serialize at the read boundary: omit undefined optional properties, never leak mutable references.
+  return JSON.parse(JSON.stringify({version:API_VERSION,revision,businessDay:s.businessDay,accounts:s.accounts.map(({value,...a})=>({...a,id:value})),categories:s.categories,transactions:s.rows.map(r=>({...r,date:isoDate(r.date)})),rules:s.rules.map(ruleDto),recurringErrors:s.recurringErrors,balances:calculateBalances(s.rows,s.accounts),totals:summarizeRows(s.rows)}));
 }
 export function createMockLedgerStore(clock: Clock = Date.now) {
   const today = () => { const d=businessDate(0,clock()); if(!validDate(d))throw new Error('Invalid mock business clock'); return d; };

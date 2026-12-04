@@ -16,11 +16,13 @@ const nonnegative = (x: unknown) => int(x) && x >= 0;
 const one = (x: unknown, values: readonly string[]) => str(x) && values.includes(x);
 const date = (x: unknown): x is string => str(x) && validDate(x);
 const tones = ['green','blue','oat','amber','pink','neutral'];
-const icon = (x: unknown) => str(x) && /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(x);
+// Same finite keys as the existing account/category icon pickers; never resolve arbitrary object properties.
+const accountIcons = ['Banknote','Landmark','Smartphone','Wallet','CreditCard','Coins','Briefcase','Gift','TrendingUp','House'];
+const categoryIcons = ['Utensils','Coffee','Cookie','House','Zap','Wifi','Car','Fuel','ParkingSquare','ShoppingBag','Shirt','Package','Laptop','HeartPulse','Dumbbell','BookOpen','GraduationCap','Gamepad2','Plane','Calendar','User','Users','Gift','PawPrint','Wallet','CreditCard','Briefcase','TrendingUp','Coins','Banknote'];
 const account = (x: unknown): x is AccountDraft => object(x) && keys(x,['label','type','openingBalance','icon','tone','note']) &&
-  str(x.label) && !!x.label.trim() && x.label.length <= 80 && one(x.type,['cash','bank','ewallet']) && int(x.openingBalance) && icon(x.icon) && one(x.tone,tones) && str(x.note);
+  str(x.label) && !!x.label.trim() && x.label.length <= 80 && one(x.type,['cash','bank','ewallet']) && int(x.openingBalance) && one(x.icon,accountIcons) && one(x.tone,tones) && str(x.note);
 const category = (x: unknown): x is CategoryDto => object(x) && keys(x,['id','type','parentId','value','icon','tone','order','archived']) && id(x.id) &&
-  one(x.type,['income','expense']) && (x.parentId === null || id(x.parentId)) && str(x.value) && icon(x.icon) && one(x.tone,tones) && int(x.order) && typeof x.archived === 'boolean';
+  one(x.type,['income','expense']) && (x.parentId === null || id(x.parentId)) && str(x.value) && one(x.icon,categoryIcons) && one(x.tone,tones) && int(x.order) && typeof x.archived === 'boolean';
 const transactionKeys = ['kind','amount','account','target','category','fee','feeCategory','note'];
 const transactionFields = (x: Obj) => one(x.kind,['income','expense','transfer']) && positive(x.amount) && id(x.account) &&
   ref(x.target) && ref(x.category) && nonnegative(x.fee) && ref(x.feeCategory) && str(x.note);
