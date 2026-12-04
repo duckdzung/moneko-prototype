@@ -1,4 +1,4 @@
-# Coding conventions (proposed during DUC-14)
+# Coding conventions (approved architecture direction, DUC-14)
 - Preserve UX, Oat & Cocoa, Vietnamese copy and approved Linear business rules. Use stable IDs, integer VND with safe-integer guards, explicit Vietnam business date. Domain must be deterministic and independent of React/HTTP.
 - Prefer feature-local components and state, explicit props and pure functions. Promote only real reuse to shared. No deep cross-feature imports, no cycles, no speculative abstractions. Use public feature entry points as needed. Keep app composition separate from domain.
 - Type API DTOs and business inputs explicitly, use discriminated unions where useful; never use React icon objects in DTOs. Avoid implicit any and broad assertions; validate external input at boundary. Strictness rollout must not weaken existing tests.
