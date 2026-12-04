@@ -1,0 +1,107 @@
+import { API_PATHS } from './contracts.js';
+import type { ApiError, CommandResult, LedgerCommand, LedgerSnapshot } from './contracts.js';
+import { isLedgerCommand, isLedgerSnapshot, isCommandResult } from './validation.js';
+
+type FailureCode = 'CONFIG' | 'INVALID_REQUEST' | 'HTTP' | 'INVALID_RESPONSE' | 'NETWORK' | 'TIMEOUT' | 'ABORTED' | 'BODY_LIMIT';
+export class ApiClientError extends Error {
+  constructor(readonly code: FailureCode, message: string, readonly status?: number, readonly ambiguousWrite = false) {
+    super(message); this.name='ApiClientError';
+  }
+}
+export type ApiClientOptions = { origin: string; timeoutMs?: number; maxResponseBytes?: number; maxRequestBytes?: number; fetchImpl?: typeof fetch };
+const statusByCode: Record<ApiError['code'],number> = {INVALID_BODY:400,VALIDATION_FAILED:422,NOT_FOUND:404,CONFLICT:409};
+function originOf(value: string) {
+  let url: URL;
+  try {url=new URL(value);} catch {throw new ApiClientError('CONFIG','Địa chỉ API không hợp lệ.');}
+  const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+  if((url.protocol!=='https:'&&!(local&&url.protocol==='http:'))||url.username||url.password||url.pathname!=='/'||url.search||url.hash)
+    throw new ApiClientError('CONFIG','API phải là HTTPS origin hoặc loopback HTTP trong development.');
+  return url.origin;
+}
+function boundedNumber(value: number, max: number) {
+  if(!Number.isSafeInteger(value)||value<1||value>max)throw new ApiClientError('CONFIG','Giới hạn API không hợp lệ.');
+  return value;
+}
+async function readJson(response: Response, limit: number, write: boolean): Promise<unknown> {
+  const fail=(code:FailureCode,message:string)=>new ApiClientError(code,message,response.status,write);
+  if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??'')) {
+    void response.body?.cancel().catch(()=>{});
+    throw fail('INVALID_RESPONSE','Phản hồi API không đúng định dạng JSON.');
+  }
+  const length=response.headers.get('content-length');
+  if(length!==null&&Number(length)>limit) {
+    void response.body?.cancel().catch(()=>{});
+    throw fail('BODY_LIMIT','Phản hồi API vượt giới hạn.');
+  }
+  const reader=response.body?.getReader();
+  if(!reader)throw fail('INVALID_RESPONSE','API không trả dữ liệu.');
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  let size=0, text='';
+  try {
+    for(;;) {
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>limit)throw fail('BODY_LIMIT','Phản hồi API vượt giới hạn.');
+      text+=decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode()) as unknown;
+  } catch(error) {
+    void reader.cancel().catch(()=>{});
+    if(error instanceof ApiClientError || error instanceof DOMException && (error.name==='AbortError'||error.name==='TimeoutError'))throw error;
+    throw fail('INVALID_RESPONSE','Không thể đọc phản hồi JSON từ API.');
+  } finally {reader.releaseLock();}
+}
+export function createApiClient(options: ApiClientOptions) {
+  const origin=originOf(options.origin);
+  const timeout=boundedNumber(options.timeoutMs??10000,120000);
+  const maxResponse=boundedNumber(options.maxResponseBytes??5*1024*1024,50*1024*1024);
+  const maxRequest=boundedNumber(options.maxRequestBytes??256*1024,5*1024*1024);
+  const fetcher=options.fetchImpl??globalThis.fetch.bind(globalThis);
+  async function request<T>(path: string, command: LedgerCommand|undefined, parse:(body:unknown,status:number)=>T, signal?:AbortSignal):Promise<T>{
+    const write=command!==undefined;
+    if(signal?.aborted)throw new ApiClientError('ABORTED','Đã hủy yêu cầu.');
+    let body: string|undefined;
+    if(write) {
+      if(!isLedgerCommand(command))throw new ApiClientError('INVALID_REQUEST','Dữ liệu yêu cầu không hợp lệ.');
+      body=JSON.stringify(command);
+      if(new TextEncoder().encode(body).byteLength>maxRequest)throw new ApiClientError('BODY_LIMIT','Yêu cầu API vượt giới hạn.');
+    }
+    const controller=new AbortController();
+    let timedOut=false;
+    const abort=()=>controller.abort(signal?.reason);
+    signal?.addEventListener('abort',abort,{once:true});
+    const timer=setTimeout(()=>{timedOut=true;controller.abort();},timeout);
+    let sent=false;
+    try {
+      sent=true;
+      const response=await fetcher(origin+path,{method:write?'POST':'GET',body,headers:{accept:'application/json',...(write?{'content-type':'application/json'}:{})},signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+      if(response.status!==200&&(!write||![400,404,409,422].includes(response.status))){
+        void response.body?.cancel().catch(()=>{});
+        throw new ApiClientError('HTTP','Yêu cầu API không thành công.',response.status,write);
+      }
+      const data=await readJson(response,maxResponse,write);
+      return parse(data,response.status);
+    }catch(error){
+      if(controller.signal.aborted)throw new ApiClientError(timedOut?'TIMEOUT':'ABORTED',timedOut?'Yêu cầu API quá thời gian.':'Đã hủy yêu cầu.',undefined,write&&sent);
+      if(error instanceof ApiClientError)throw error;
+      throw new ApiClientError('NETWORK','Không thể kết nối API.',undefined,write&&sent);
+    }finally{
+      clearTimeout(timer);signal?.removeEventListener('abort',abort);
+    }
+  }
+  return {
+    read(signal?:AbortSignal):Promise<LedgerSnapshot>{
+      return request(API_PATHS.snapshot,undefined,(data,status)=>{
+        if(!isLedgerSnapshot(data))throw new ApiClientError('INVALID_RESPONSE','Dữ liệu sổ giao dịch không hợp lệ.',status);
+        return data;
+      },signal);
+    },
+    execute(command:LedgerCommand,signal?:AbortSignal):Promise<CommandResult>{
+      return request(API_PATHS.commands,command,(data,status)=>{
+        if(!isCommandResult(data)||status!==(data.ok?200:statusByCode[data.error.code]))throw new ApiClientError('INVALID_RESPONSE','Kết quả yêu cầu không hợp lệ.',status,true);
+        return data;
+      },signal);
+    }
+  };
+}
