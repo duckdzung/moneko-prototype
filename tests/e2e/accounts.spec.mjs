@@ -250,3 +250,173 @@ test('DUC-12: overflow dismiss and responsive layout', async ({ page }) => {
   await closeAccount(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+
+async function recurring(page) {
+  await nav(page, 'Giao dịch');
+  await page.getByRole('button', { name: 'Định kỳ', exact: true }).click();
+}
+async function archive(page) {
+  await menu(page, 'Lưu trữ tài khoản');
+  await dialog(page).getByRole('button', { name: 'Lưu trữ', exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+async function archivedAccount(page, name) {
+  const trigger = page.getByRole('button', { name: /Tài khoản đã lưu trữ/ });
+  if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
+  await openAccount(page, name + ' · Đã lưu trữ');
+}
+test('AC-06/07/08/09: recurring references block delete/archive and resume until restore', async ({ page }) => {
+  await addAccount(page, cash, 'Tiền mặt');
+  await closeAccount(page);
+  await addAccount(page, bank, 'Tài khoản ngân hàng');
+  await closeAccount(page);
+  await recurring(page);
+  await page.locator('.mk-recurring-top').getByRole('button', { name: 'Thêm', exact: true }).click();
+  await dialog(page).getByRole('button', { name: 'Chuyển khoản', exact: true }).click();
+  await dialog(page).getByLabel('Số tiền', { exact: true }).fill('10000');
+  await selectAccount(page, 'Tài khoản nguồn', cash);
+  await selectAccount(page, 'Tài khoản đích', bank);
+  await dialog(page).getByLabel('Ngày bắt đầu', { exact: true }).fill('2026-12-05');
+  await dialog(page).getByRole('button', { name: 'Lưu quy tắc' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  const qaRule = page.locator('.mk-rule-card').filter({ hasText: /QA Cash.*QA Bank/ });
+  await expect(qaRule).toHaveCount(1);
+  await nav(page, 'Tài khoản');
+  for (const name of [cash, bank]) {
+    await openAccount(page, name);
+    await balance(page, 0);
+    await menu(page, 'Lưu trữ tài khoản');
+    await expect(dialog(page).getByRole('alert')).toContainText('định kỳ hoạt động');
+    await dialog(page).getByRole('button', { name: 'Đã hiểu' }).click();
+    await closeAccount(page);
+  }
+  await recurring(page);
+  await qaRule.click();
+  await dialog(page).getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+  await expect(dialog(page).locator('.mk-rule-status')).toHaveText('Tạm dừng');
+  await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+  await nav(page, 'Tài khoản');
+  await openAccount(page, bank);
+  await menu(page, 'Xóa tài khoản');
+  await expect(dialog(page).getByRole('alert')).toContainText('quy tắc định kỳ');
+  await dialog(page).getByRole('button', { name: 'Đã hiểu' }).click();
+  await archive(page);
+  await recurring(page);
+  await qaRule.click();
+  await expect(dialog(page).getByRole('button', { name: 'Tiếp tục', exact: true })).toBeDisabled();
+  await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+  await nav(page, 'Tài khoản');
+  await archivedAccount(page, bank);
+  await dialog(page).getByRole('button', { name: 'Khôi phục tài khoản', exact: true }).click();
+  await dialog(page).getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  await closeAccount(page);
+  await recurring(page);
+  await qaRule.click();
+  await expect(dialog(page).locator('.mk-rule-status')).toHaveText('Tạm dừng');
+  await expect(dialog(page).getByRole('button', { name: 'Tiếp tục', exact: true })).toBeEnabled();
+  await dialog(page).getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await expect(dialog(page).locator('.mk-rule-status')).toHaveText('Đang hoạt động');
+});
+
+test('AC-08/10/11: archived history filter retains rows, transfer fee belongs to source only', async ({ page }) => {
+  await addAccount(page, bank, 'Tài khoản ngân hàng');
+  await closeAccount(page);
+  await addAccount(page, cash, 'Tiền mặt', 1_000_000);
+  await transfer(page, bank, 100_000, 1_000);
+  await closeAccount(page);
+  await openAccount(page, bank);
+  await adjust(page, 0);
+  await archive(page);
+  await nav(page, 'Giao dịch');
+  const filter = async (name) => {
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
+    await dialog(page).getByRole('button', { name: 'Đặt lại', exact: true }).click();
+    await dialog(page).getByRole('button', { name, exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  };
+  await filter(bank + ' · Đã lưu trữ');
+  await expect(page.locator('.mk-history-scroll .mk-history-row')).toHaveCount(2);
+  await expect(page.locator('.mk-history-totals strong').nth(0)).toHaveText(vnd(0));
+  await expect(page.locator('.mk-history-totals strong').nth(1)).toHaveText(vnd(0));
+  await page.locator('.mk-history-scroll .mk-history-row').filter({ has: page.getByText('Điều chỉnh số dư', { exact: true }) }).click();
+  await expect(dialog(page).getByText(/Giao dịch chỉ đọc/)).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: 'Xóa giao dịch', exact: true })).toHaveCount(0);
+  await dialog(page).getByRole('button', { name: 'Đóng chi tiết' }).click();
+  await filter(cash);
+  await expect(page.locator('.mk-history-scroll .mk-history-row')).toHaveCount(1);
+  await expect(page.locator('.mk-history-totals strong').nth(1)).toHaveText(vnd(1000));
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await expect(page.locator('.mk-history-totals strong').nth(0)).toHaveText(vnd(20_000_000));
+  await expect(page.locator('.mk-history-totals strong').nth(1)).toHaveText(vnd(601_000));
+  await nav(page, 'Tổng quan');
+  await expect(page.locator('.mk-metric strong').nth(1)).toHaveText(vnd(601_000));
+});
+
+test('DUC-12: one or zero active accounts, safe empty states and restore', async ({ page }) => {
+  await recurring(page);
+  const active = page.locator('.mk-rule-card').filter({ has: page.locator('.mk-rule-status.active') });
+  while (await active.count()) {
+    await active.first().click();
+    await dialog(page).getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+  }
+  await nav(page, 'Tài khoản');
+  for (const name of ['Ngân hàng', 'Ví điện tử']) {
+    await openAccount(page, name);
+    await adjust(page, 0);
+    await archive(page);
+  }
+  await openAccount(page, 'Tiền mặt');
+  await expect(dialog(page).getByRole('button', { name: 'Chuyển tiền', exact: true })).toBeDisabled();
+  await expect(dialog(page).getByText(/ít nhất 2 tài khoản/)).toBeVisible();
+  await closeAccount(page);
+  await page.getByRole('button', { name: 'Thêm giao dịch', exact: true }).filter({ visible: true }).click();
+  await expect(dialog(page).getByRole('button', { name: 'Chuyển khoản', exact: true })).toBeDisabled();
+  await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+  await openAccount(page, 'Tiền mặt');
+  await adjust(page, 0);
+  await archive(page);
+  await expect(page.getByRole('heading', { name: 'Chưa có tài khoản hoạt động' })).toBeVisible();
+  await accountTotal(page, 0);
+  await page.getByRole('button', { name: 'Thêm giao dịch', exact: true }).filter({ visible: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByText('Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.')).toBeVisible();
+  await recurring(page);
+  await expect(page.locator('.mk-recurring-top').getByRole('button', { name: 'Thêm', exact: true })).toBeDisabled();
+  await nav(page, 'Tài khoản');
+  await archivedAccount(page, 'Tiền mặt');
+  await dialog(page).getByRole('button', { name: 'Khôi phục tài khoản', exact: true }).click();
+  await dialog(page).getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  await balance(page, 0);
+  await expect(dialog(page).getByRole('button', { name: 'Chuyển tiền', exact: true })).toBeDisabled();
+});
+
+test('DUC-12: narrow mobile and tablet, overflow backdrop, dirty form cancellation', async ({ page }) => {
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openAccount(page, 'Tiền mặt');
+    const trigger = dialog(page).getByRole('button', { name: 'Tùy chọn tài khoản' });
+    await trigger.click();
+    await expect(dialog(page).getByRole('menuitem', { name: 'Chỉnh sửa tài khoản' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog(page).getByRole('menuitem', { name: 'Lưu trữ tài khoản' })).toBeFocused();
+    const panel = await dialog(page).boundingBox();
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(width + 1);
+    await page.mouse.click(2, 2);
+    await expect(dialog(page)).toHaveAccessibleName('Chi tiết tài khoản');
+    await expect(dialog(page).getByRole('menu')).toHaveCount(0);
+    await menu(page, 'Chỉnh sửa tài khoản');
+    await dialog(page).getByLabel('Tên tài khoản', { exact: true }).fill('QA Unsaved');
+    page.once('dialog', d => d.dismiss());
+    await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(dialog(page)).toHaveAccessibleName('Chỉnh sửa tài khoản');
+    page.once('dialog', d => d.accept());
+    await dialog(page).getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(dialog(page)).toHaveAccessibleName('Chi tiết tài khoản');
+    await expect(dialog(page).getByRole('heading', { name: 'Tiền mặt', exact: true })).toBeVisible();
+    await closeAccount(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
