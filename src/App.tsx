@@ -1,7 +1,7 @@
 import { Theme } from './settings/types';
 import { OverviewResponsive } from './components/generated/OverviewResponsive';
 
-let theme: Theme = 'light';
+const theme: Theme = 'light';
 
 function App() {
   function setTheme(theme: Theme) {

@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Compiled unit-test helpers
+.test-build/
+
+# Playwright QA outputs
+playwright-report/
+test-results/
