@@ -64,3 +64,188 @@ test('DUC-12: category list narrow layout and global Quick Add', async ({ page }
     await expect(page.getByRole('heading', { name: 'Danh mục', exact: true })).toBeVisible();
   }
 });
+
+const dialog = page => page.getByRole('dialog');
+const nav = (page, name) => page.locator('nav:visible').getByRole('button', { name, exact:true }).click();
+async function goCategories(page) {
+  await page.getByRole('button',{name:'Cài đặt',exact:true}).filter({visible:true}).first().click();
+  await page.getByRole('button',{name:/^Danh mục Quản lý/}).click();
+}
+async function expand(page,name) {
+  const trigger=page.locator('.mk-category-tree').getByRole('button',{name:new RegExp('^'+name+', \\d+ danh mục con$')});
+  if(await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
+}
+async function action(page,name,label,archived=false) {
+  const area=page.locator(archived?'.mk-category-archive':'.mk-category-tree');
+  await area.getByRole('button',{name:'Tùy chọn '+name,exact:true}).click();
+  await area.getByRole('menuitem',{name:label,exact:true}).click();
+}
+async function confirmAction(page,name,label,archived=false) {
+  await action(page,name,label,archived);
+  await dialog(page).getByRole('button',{name:label,exact:true}).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+async function openArchived(page) {
+  const trigger=page.getByRole('button',{name:/Danh mục đã lưu trữ \(/});
+  if(await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
+}
+async function addRoot(page,name) {
+  await page.getByRole('button',{name:'Thêm danh mục',exact:true}).click();
+  await dialog(page).getByLabel('Tên danh mục').fill(name);
+  await dialog(page).getByRole('button',{name:'Tạo danh mục',exact:true}).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+async function addChild(page,parent,name) {
+  await expand(page,parent);
+  await page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:new RegExp('^'+parent+', \\d+ danh mục con$')})}).getByRole('button',{name:'Thêm danh mục con'}).click();
+  await dialog(page).getByLabel('Tên danh mục').fill(name);
+  await dialog(page).getByRole('button',{name:'Tạo danh mục',exact:true}).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+async function quick(page) {
+  await page.getByRole('button',{name:'Thêm giao dịch',exact:true}).filter({visible:true}).click();
+  await expect(dialog(page)).toHaveAccessibleName('Thêm giao dịch');
+}
+async function chooseCategory(page,name,label='Danh mục') {
+  await dialog(page).getByRole('button',{name:new RegExp('^'+label+' ')}).click();
+  await dialog(page).getByRole('textbox',{name:'Tìm danh mục'}).fill(name);
+  await dialog(page).getByRole('button',{name,exact:true}).click();
+}
+async function closeDirty(page) {
+  page.once('dialog',d=>d.accept());
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+test('AC-02/03/04/07/09: add parent/child, duplicate, edit, type guard and delete',async({page})=>{
+  await openCategories(page);
+  await addRoot(page,'QA Group');
+  await addChild(page,'QA Group','QA Child');
+  await page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'QA Group, 1 danh mục con'})}).getByRole('button',{name:'Thêm danh mục con'}).click();
+  await dialog(page).getByLabel('Tên danh mục').fill(' qa child ');
+  await dialog(page).getByRole('button',{name:'Tạo danh mục'}).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Tên danh mục đã tồn tại');
+  await closeDirty(page);
+  await action(page,'QA Child','Chỉnh sửa');
+  await dialog(page).getByLabel('Tên danh mục').fill('QA Renamed');
+  await dialog(page).getByRole('button',{name:'Coffee',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Xanh dương',exact:true}).click();
+  await expect(dialog(page).getByRole('button',{name:'Thu nhập',exact:true})).toBeDisabled();
+  await dialog(page).getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expect(page.locator('.mk-category-child-list').getByText('QA Renamed',{exact:true})).toBeVisible();
+  await action(page,'QA Group','Xóa');
+  await expect(dialog(page).getByRole('alert')).toContainText('còn danh mục con');
+  await dialog(page).getByRole('button',{name:'Đã hiểu'}).click();
+  await action(page,'Ăn uống','Chỉnh sửa');
+  await expect(dialog(page).getByRole('button',{name:'Thu nhập',exact:true})).toBeDisabled();
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await action(page,'QA Group','Chỉnh sửa');
+  await dialog(page).getByRole('button',{name:'Thu nhập',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expand(page,'QA Group');
+  await expect(page.locator('.mk-category-child-list').getByText('QA Renamed',{exact:true})).toBeVisible();
+  await confirmAction(page,'QA Renamed','Xóa');
+  await confirmAction(page,'QA Group','Xóa');
+  await expect(page.locator('.mk-category-tree').getByText('QA Group',{exact:true})).toHaveCount(0);
+});
+test('AC-03/08: sibling ordering, move category and live history path',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await expand(page,'Ăn uống');
+  await action(page,'Đồ uống','Lên trên');
+  const childNames=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})}).locator('.mk-category-child-list li .mk-category-copy');
+  await expect(childNames).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
+  await action(page,'Bữa ăn','Di chuyển');
+  await dialog(page).getByRole('button',{name:'Sinh hoạt',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Di chuyển',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Ăn uống, 2 danh mục con'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sinh hoạt, 4 danh mục con'})).toBeVisible();
+  await action(page,'Bữa ăn','Chỉnh sửa');
+  await dialog(page).getByLabel('Tên danh mục').fill('QA Bữa ăn');
+  await dialog(page).getByRole('button',{name:'Lưu thay đổi'}).click();
+  await nav(page,'Tổng quan');
+  await page.getByRole('button',{name:/Xem chi tiết QA Bữa ăn /}).click();
+  await expect(dialog(page).getByText('Sinh hoạt / QA Bữa ăn',{exact:true})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Đóng chi tiết'}).click();
+  await goCategories(page);
+  await expand(page,'Sinh hoạt');
+  await action(page,'QA Bữa ăn','Xóa');
+  await expect(dialog(page).getByRole('alert')).toContainText('dữ liệu tham chiếu');
+  await dialog(page).getByRole('button',{name:'Đã hiểu'}).click();
+});
+test('AC-06/05: archive inheritance, retain original in edit, duplicate requires active and restore',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await expand(page,'Ăn uống');
+  await confirmAction(page,'Ăn vặt','Lưu trữ');
+  await confirmAction(page,'Ăn uống','Lưu trữ');
+  await openArchived(page);
+  await action(page,'Bữa ăn','Khôi phục',true);
+  await expect(dialog(page).getByRole('alert')).toContainText('Khôi phục danh mục cha trước');
+  await dialog(page).getByRole('button',{name:'Đã hiểu'}).click();
+  await nav(page,'Tổng quan');
+  await page.getByRole('button',{name:/Xem chi tiết Bữa ăn /}).click();
+  await expect(dialog(page).getByText(/Ăn uống \/ Bữa ăn · Đã lưu trữ/)).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+  await expect(dialog(page).getByRole('button',{name:/Danh mục Ăn uống \/ Bữa ăn Đã lưu trữ/})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.getByRole('button',{name:/Xem chi tiết Bữa ăn /}).click();
+  await dialog(page).getByRole('button',{name:'Sao chép',exact:true}).click();
+  await expect(dialog(page).getByRole('button',{name:/Danh mục Chọn danh mục/})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await goCategories(page);
+  await openArchived(page);
+  await confirmAction(page,'Ăn uống','Khôi phục',true);
+  await expand(page,'Ăn uống');
+  await expect(page.getByRole('button',{name:'Ăn uống, 2 danh mục con'})).toBeVisible();
+  await expect(page.locator('.mk-category-archive').getByText('Ăn uống / Ăn vặt',{exact:true})).toBeVisible();
+});
+test('AC-10: active recurring category blocks archive; pause and restore before resume',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await action(page,'Sinh hoạt','Lưu trữ');
+  await expect(dialog(page).getByRole('alert')).toContainText('Định kỳ: Tiền nhà');
+  await dialog(page).getByRole('button',{name:'Đã hiểu'}).click();
+  await nav(page,'Giao dịch');
+  await page.getByRole('button',{name:'Định kỳ',exact:true}).click();
+  const rule=page.locator('.mk-rule-card').filter({hasText:'Nhà ở'});
+  await rule.click();
+  await dialog(page).getByRole('button',{name:'Tạm dừng',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await goCategories(page);
+  await confirmAction(page,'Sinh hoạt','Lưu trữ');
+  await nav(page,'Giao dịch');
+  await page.getByRole('button',{name:'Định kỳ',exact:true}).click();
+  await rule.click();
+  await expect(dialog(page).getByRole('button',{name:'Tiếp tục',exact:true})).toBeDisabled();
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await goCategories(page);
+  await openArchived(page);
+  await confirmAction(page,'Sinh hoạt','Khôi phục',true);
+  await nav(page,'Giao dịch');
+  await page.getByRole('button',{name:'Định kỳ',exact:true}).click();
+  await rule.click();
+  await expect(dialog(page).getByRole('button',{name:'Tiếp tục',exact:true})).toBeEnabled();
+});
+test('AC-12: archived default fee requires replacement, cancel does not remember, save does',async({page})=>{
+  await openCategories(page);
+  await expand(page,'Chi tiêu khác');
+  await confirmAction(page,'Phí tài chính','Lưu trữ');
+  async function startTransfer(){
+    await quick(page);
+    await dialog(page).getByRole('button',{name:'Chuyển khoản',exact:true}).click();
+    await dialog(page).getByLabel('Số tiền',{exact:true}).fill('100000');
+    await dialog(page).getByLabel('Phí chuyển tiền (không bắt buộc)').fill('1000');
+  }
+  await startTransfer();
+  await chooseCategory(page,'Khác','Danh mục phí');
+  await closeDirty(page);
+  await startTransfer();
+  await expect(dialog(page).getByRole('button',{name:/Danh mục phí Chọn danh mục/})).toBeVisible();
+  await chooseCategory(page,'Khác','Danh mục phí');
+  await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await startTransfer();
+  await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
+  await closeDirty(page);
+});
