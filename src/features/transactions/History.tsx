@@ -43,7 +43,7 @@ export function History({
   onAdd: () => void;
   onSelect: (r: HistoryRow) => void;
   rules: Rule[];
-  onRuleAction:(action:RecurringAction)=>string;
+  onRuleAction:(action:RecurringAction)=>Promise<string>;
 }) {
   const { allAccountOptions: accountOptions, accountLabel } = useAccountDirectory();
   const { categories, expenses, incomes, allHistoryCats } = React.useContext(CategoryDirectory);

@@ -53,6 +53,12 @@ mediaQuery.addEventListener('change', forceLightMode);
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
-createRoot(document.getElementById('root')!).render(<StrictMode>
-    <App />
-  </StrictMode>);
+import { bootstrapLedger } from './app/bootstrap-ledger';
+import { LedgerRuntimeContext } from './app/ledger-runtime';
+import { Button } from './shared/ui/Controls';
+const root=createRoot(document.getElementById('root')!);
+function boot(){
+  root.render(<main className="mk"><p role="status">Đang tải dữ liệu…</p></main>);
+  void bootstrapLedger().then(runtime=>root.render(<StrictMode><LedgerRuntimeContext.Provider value={runtime}><App /></LedgerRuntimeContext.Provider></StrictMode>)).catch(()=>root.render(<main className="mk"><h1>Không thể kết nối dữ liệu</h1><p role="alert">Kiểm tra cấu hình API hoặc kết nối mạng. Không tự động chuyển sang dữ liệu mẫu.</p><Button onClick={boot}>Thử lại</Button></main>));
+}
+boot();

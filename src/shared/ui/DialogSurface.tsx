@@ -14,6 +14,7 @@ export type DialogSurfaceProps = AccessibleName & Surface & {
   initialFocusRef?: RefObject<HTMLElement | null>;
   // Existing transaction/recurring controllers own focus across form/detail transitions.
   manageFocus?: boolean;
+  busy?:boolean;
 };
 
 export function DialogSurface(props: DialogSurfaceProps) {
@@ -33,6 +34,7 @@ export function DialogSurface(props: DialogSurfaceProps) {
   }, [initialFocusRef, manageFocus]);
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented) return;
+    if(props.busy&&event.key!=='Tab'){event.preventDefault();event.stopPropagation();return;}
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -43,13 +45,15 @@ export function DialogSurface(props: DialogSurfaceProps) {
     className: [styles.surface, 'mk-dialog', className].filter(Boolean).join(' '),
     role: 'dialog',
     'aria-modal': true as const,
+    'aria-busy': props.busy || undefined,
+    onClickCapture:(event:React.MouseEvent<HTMLElement>)=>{if(props.busy){event.preventDefault();event.stopPropagation();}},
     'aria-label': props['aria-label'],
     'aria-labelledby': props['aria-labelledby'],
     onClick: (event: React.MouseEvent<HTMLElement>) => event.stopPropagation(),
     onKeyDown: handleKeyDown,
   };
   return <div className={styles.overlay + ' mk-overlay'} onClick={event => {
-    if (event.target === event.currentTarget) onDismiss();
+    if (!props.busy && event.target === event.currentTarget) onDismiss();
   }}>
     {props.kind === 'form'
       ? <form {...surfaceProps} ref={formRef} onSubmit={props.onSubmit}>{children}</form>

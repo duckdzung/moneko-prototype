@@ -13,7 +13,7 @@ const blockedFailure:SessionFailure={ok:false,error:{code:'RECONCILIATION_REQUIR
 const transportFailure=(message:string):SessionFailure=>({ok:false,error:{code:'TRANSPORT',message}});
 const refreshAfter=(c:LedgerCommand)=>c.type==='account.save'||c.type==='account.action'||c.type==='category.change';
 
-export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot){
+export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,options:{refreshRecurring?:boolean}={}){
   let state:LedgerSessionState={snapshot:initial,busy:false,writeBlocked:false,reconciled:false,notice:''};
   const listeners=new Set<()=>void>();
   const update=(patch:Partial<LedgerSessionState>)=>{
@@ -51,7 +51,7 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot){
       accept(result.data);
       // Preserve the existing account/category-triggered recurring processing.
       // A failed follow-up must not turn a confirmed successful write into a failed one.
-      if(refreshAfter(command)){
+      if(options.refreshRecurring!==false&&refreshAfter(command)){
         try{
           const synced=await api.execute({type:'recurring.sync'});
           if(synced.ok)accept(synced.data);

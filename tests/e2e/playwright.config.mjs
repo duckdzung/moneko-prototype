@@ -28,6 +28,13 @@ export default defineConfig({
       timeout: 30000
     },
     {
+      command: 'yarn preview --outDir dist-real --host 127.0.0.1 --port 4175 --strictPort',
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      url: 'http://127.0.0.1:4175',
+      reuseExistingServer: false,
+      timeout: 30000
+    },
+    {
       command: 'yarn dev --host 127.0.0.1 --port 4174 --strictPort',
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       url: 'http://127.0.0.1:4174/src/shared/ui/catalog.html',
