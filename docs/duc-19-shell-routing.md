@@ -1,0 +1,9 @@
+# DUC-19 — slice 1: shell and routing candidate
+
+Base: e2b9519b5faa7f26076ec90d3dc2c3dab7a1c04f. Owner conditionally accepted React Router v7 Data Mode, contingent on compatibility/security. Candidate 7.18.7 (npm version-7 tag checked 2026-12-04); upstream advisories GHSA-qhgm-jj2j-75wj and GHSA-2rq8-3rm6-2w8f patched since 7.18.5. Do not infer package safety from patch alone.
+
+This slice extracts Sidebar, MainFrame, BottomNav, OverviewPage and original brand artwork. Root retains its exact view state, handlers, ledger, scheduler and overlays. Preserve DOM, legacy CSS hooks and Vietnamese copy. Overview accepts totals and rendered recent rows; no data fetch or domain rule. This is not completion of DUC-19; subsequent slices own Accounts/Transactions/Recurring and root composition, then router integration. No product dependency changes.
+
+Isolated tests/router-spike fixture uses exact React/ReactDOM 19.0.0, Vite 6.2.0, TypeScript 5.7.3 and react-router 7.18.7; CI copies fixture to runner temp, checks registry metadata/strict peer install, audits runtime closure with npm, typechecks, builds and exercises deep link, reload, not-found, shell state retention, browser back/forward, dirty draft blocker. Fixture lock and audit JSON are evidence, not production lock. No real data. Existing app dependency vulnerabilities and dev tooling audit remain separate DUC-23 scope; any candidate runtime advisory or failed audit is a blocker to adoption. App integration requires exact Yarn lock diff, existing regression and actual route/dirty tests, hosting fallback and native spike later. No claim that fixture proves actual app compatibility until integrated. No Framework Mode/SSR, route loaders or new persistence.
+
+Rollback revert slice PR. Preserve all 159 regression tests +4 CSS checks; compare approved 36-image baseline before merge.

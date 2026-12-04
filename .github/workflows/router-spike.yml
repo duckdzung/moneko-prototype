@@ -1,0 +1,63 @@
+name: Router compatibility spike
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/router-spike/**'
+      - '.github/workflows/router-spike.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolate candidate from application
+        run: |
+          mkdir -p "$RUNNER_TEMP/router-spike"
+          cp -a tests/router-spike/. "$RUNNER_TEMP/router-spike/"
+      - name: Resolve exact candidate and inspect metadata
+        working-directory: ${{ runner.temp }}/router-spike
+        run: |
+          npm view react-router@7.18.7 version engines peerDependencies dependencies --json
+          npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund
+          npm ls --omit=dev
+      - name: Audit isolated runtime dependencies
+        working-directory: ${{ runner.temp }}/router-spike
+        run: |
+          status=0
+          npm audit --omit=dev --json > runtime-audit.json || status=$?
+          cat runtime-audit.json
+          exit "$status"
+      - name: Typecheck and build
+        working-directory: ${{ runner.temp }}/router-spike
+        run: |
+          npx --no-install tsc --noEmit --strict --skipLibCheck --target ES2020 --module ESNext --moduleResolution bundler --jsx react-jsx main.tsx
+          npx --no-install vite build
+      - name: Install test runner
+        run: |
+          npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
+          cp -a tests/e2e/node_modules/@playwright "$RUNNER_TEMP/router-spike/node_modules/"
+          cp -a tests/e2e/node_modules/playwright tests/e2e/node_modules/playwright-core "$RUNNER_TEMP/router-spike/node_modules/"
+      - name: Browser smoke
+        working-directory: ${{ runner.temp }}/router-spike
+        run: |
+          node node_modules/playwright/cli.js install --with-deps chromium
+          node node_modules/playwright/cli.js test --config playwright.config.mjs
+      - name: Upload candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: router-spike-evidence
+          path: |
+            ${{ runner.temp }}/router-spike/package-lock.json
+            ${{ runner.temp }}/router-spike/runtime-audit.json
+          if-no-files-found: warn
+          retention-days: 7
