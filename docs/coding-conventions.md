@@ -10,3 +10,5 @@
 - Cross-platform guardrails (ADR-07): preserve independent web build; pure domain and serializable contracts, no direct native SDK in features/domain. Introduce adapters only for real integrations; verify touch/keyboard, safe areas and WebView compatibility when affected. No native dependencies before the compatibility gate.
 
 - Owner delegation (2026-12-04, Linear DUC-13): small scoped refactor PRs may be merged by the agent without another individual approval only after all applicable Quality Gates pass, exact reviewed head/base and tested tree verified, and no unapproved UX, Business Rules, dependency or accepted architecture change. Obtain explicit owner review for material changes, dependency adoption/removal, destructive actions, new architecture decisions or unresolved regression. Record evidence, rollback and limitations in PR/Linear. Never bypass gates.
+
+- DUC-22 candidate: use Axios only behind typed API services; Zod strict validation at HTTP boundaries without coercion; scoped Zustand session for confirmed ledger state, local form state and domain rules remain independent.
