@@ -9,6 +9,8 @@ import { CategoryDirectory, categoryIcons } from './category-directory';
 import type { CategoryItem, CategoryNode } from './category-directory';
 import { categoryActionReason, categoryHasReferences, categorySubtree, isCategoryActive, siblings } from './category-utils';
 import type { CategoryType, CategoryRecord, CategoryReference, CategoryChange } from './category-utils';
+import { Button, Input, Alert } from '../../shared/ui/Controls';
+import { DialogSurface } from '../../shared/ui/DialogSurface';
 import './CategoryManagement.css';
 import styles from './CategoryPage.module.css';
 
@@ -44,22 +46,9 @@ function CategoryMenu({ name, options, sortable }: { name: string; options: Menu
   </div>;
 }
 function CategoryDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const panel = useRef<HTMLElement>(null), closeButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    const previous = document.activeElement;
-    closeButton.current?.focus();
-    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
-  }, []);
-  return <div className="mk-overlay" onClick={onClose}><section ref={panel} className="mk-dialog mk-category-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={e => e.stopPropagation()} onKeyDown={e => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
-    if (e.key === 'Tab') {
-      const focus = Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]') ?? []);
-      const first = focus[0], last = focus[focus.length - 1];
-      if (e.shiftKey && document.activeElement === first && last) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last && first) { e.preventDefault(); first.focus(); }
-    }
-  }}><div className="mk-section"><h2 id={titleId}>{title}</h2><button type="button" aria-label="Đóng" ref={closeButton} onClick={onClose}><X size={24} /></button></div>{children}</section></div>;
+  return <DialogSurface className="mk-category-dialog" aria-labelledby={titleId} onDismiss={onClose} initialFocusRef={closeButton}><div className="mk-section"><h2 id={titleId}>{title}</h2><Button aria-label="Đóng" ref={closeButton} onClick={onClose}><X size={24} /></Button></div>{children}</DialogSurface>;
 }
 const tones = [{ id:'oat',name:'Nâu' },{ id:'green',name:'Xanh lá' },{ id:'blue',name:'Xanh dương' },{ id:'amber',name:'Vàng' },{ id:'pink',name:'Hồng' }];
 function CategoryForm({ initial, existing, refs, onClose, onSave }: { initial: CategoryRecord; existing: boolean; refs: CategoryReference[]; onClose: () => void; onSave: (change: CategoryChange) => string }) {
@@ -72,13 +61,13 @@ function CategoryForm({ initial, existing, refs, onClose, onSave }: { initial: C
   return <CategoryDialog title={existing ? 'Chỉnh sửa danh mục' : 'Thêm danh mục'} onClose={close}>
     <form className="mk-category-form" onSubmit={e => { e.preventDefault(); const reason = onSave({ action:'save', record:draft }); if (reason) setError(reason); }}>
       <div className="mk-category-preview"><span className={'mk-icon ' + draft.tone}><Icon size={24}/></span><div className="mk-category-copy"><b>{draft.value.trim() || 'Tên danh mục'}</b><small>{parent ? parent.value + ' / Danh mục con' : 'Danh mục cha'}</small></div></div>
-      <label>Tên danh mục<input value={draft.value} onChange={e => setDraft(x => ({ ...x,value:e.target.value }))} placeholder="Nhập tên danh mục" maxLength={80}/></label>
+      <label>Tên danh mục<Input value={draft.value} onChange={e => setDraft(x => ({ ...x,value:e.target.value }))} placeholder="Nhập tên danh mục" maxLength={80}/></label>
       <div role="group" aria-label="Loại danh mục" className="mk-category-type-tabs">{(['expense','income'] as const).map(type => <button type="button" key={type} disabled={locked && draft.type !== type} aria-pressed={draft.type === type} className={draft.type === type ? 'chosen' : ''} onClick={() => setDraft(x => ({ ...x,type }))}>{type === 'expense' ? 'Chi tiêu' : 'Thu nhập'}</button>)}</div>
       {locked && <small>{draft.parentId !== null ? 'Danh mục con có cùng loại với danh mục cha.' : 'Không đổi loại khi có dữ liệu tham chiếu.'}</small>}
       {existing && !locked && draft.type !== initial.type && <p className="mk-warning">Đổi loại sẽ chuyển cả nhóm và giữ nguyên ID.</p>}
       <fieldset className="mk-category-fieldset"><legend>Biểu tượng</legend><div className="mk-category-icon-picker">{Object.entries(categoryIcons).map(([key,Choice]) => <button type="button" key={key} aria-label={key} title={key} aria-pressed={draft.icon === key} className={draft.icon === key ? 'chosen' : ''} onClick={() => setDraft(x => ({ ...x,icon:key }))}><Choice size={20}/></button>)}</div></fieldset>
       <fieldset className="mk-category-fieldset"><legend>Màu sắc</legend><div className="mk-category-color-picker">{tones.map(t => <button type="button" key={t.id} aria-label={t.name} title={t.name} aria-pressed={draft.tone === t.id} className={'mk-icon ' + t.id + (draft.tone === t.id ? ' chosen' : '')} onClick={() => setDraft(x => ({ ...x,tone:t.id }))}>{draft.tone === t.id && <Check size={18}/>}</button>)}</div></fieldset>
-      {error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" type="submit" disabled={!draft.value.trim()}>{existing ? 'Lưu thay đổi' : 'Tạo danh mục'}</button>
+      {error && <Alert>{error}</Alert>}<Button variant="primary" type="submit" disabled={!draft.value.trim()}>{existing ? 'Lưu thay đổi' : 'Tạo danh mục'}</Button>
     </form>
   </CategoryDialog>;
 }
@@ -86,7 +75,7 @@ function MoveDialog({ record, onClose, onSave }: { record: CategoryRecord; onClo
   const { categories } = useContext(CategoryDirectory);
   const parents = siblings(categories, record.type, null).filter(c => c.id !== record.parentId && isCategoryActive(categories,c.id));
   const [parentId,setParentId] = useState(''),[error,setError] = useState('');
-  return <CategoryDialog title="Di chuyển danh mục" onClose={onClose}><p>Chuyển <b>{record.value}</b> sang danh mục cha khác. Giao dịch cũ giữ nguyên ID; thống kê theo nhóm mới.</p><div className="mk-category-move-options" role="group" aria-label="Danh mục cha mới">{parents.map(p => <button type="button" key={p.id} aria-pressed={parentId === p.id} className={parentId === p.id ? 'chosen' : ''} onClick={() => setParentId(p.id)}>{p.value}{parentId === p.id && <Check size={16}/>}</button>)}{!parents.length && <p>Không có danh mục cha phù hợp.</p>}</div>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" disabled={!parentId} onClick={() => { const reason=onSave({ action:'move',id:record.id,parentId }); if(reason)setError(reason); }}>Xác nhận di chuyển</button></CategoryDialog>;
+  return <CategoryDialog title="Di chuyển danh mục" onClose={onClose}><p>Chuyển <b>{record.value}</b> sang danh mục cha khác. Giao dịch cũ giữ nguyên ID; thống kê theo nhóm mới.</p><div className="mk-category-move-options" role="group" aria-label="Danh mục cha mới">{parents.map(p => <button type="button" key={p.id} aria-pressed={parentId === p.id} className={parentId === p.id ? 'chosen' : ''} onClick={() => setParentId(p.id)}>{p.value}{parentId === p.id && <Check size={16}/>}</button>)}{!parents.length && <p>Không có danh mục cha phù hợp.</p>}</div>{error && <Alert>{error}</Alert>}<Button variant="primary" disabled={!parentId} onClick={() => { const reason=onSave({ action:'move',id:record.id,parentId }); if(reason)setError(reason); }}>Xác nhận di chuyển</Button></CategoryDialog>;
 }
 /* Each sibling list owns its DndContext; drag cannot change parent or type. */
 const siblingCollision: CollisionDetection = args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
@@ -213,9 +202,9 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     <div className="mk-category-list-heading">
       <div className="mk-category-heading-copy"><h2>{reordering?'Sắp xếp danh mục':'Danh mục hoạt động'}</h2><small>{groups.length} nhóm</small></div>
       <div className="mk-category-toolbar-actions" role="group" aria-label="Thao tác danh mục">
-        {reordering?<button type="button" className="mk-primary" onClick={()=>{setReordering(false);}}><Check size={20} aria-hidden="true"/>Xong</button>:<>
+        {reordering?<Button type="button" variant="primary" onClick={()=>{setReordering(false);}}><Check size={20} aria-hidden="true"/>Xong</Button>:<>
           <button type="button" className="mk-category-reorder-entry" aria-label="Sắp xếp" title="Sắp xếp" disabled={!groups.length} onClick={()=>{setReordering(true);setArchivedOpen(false);setNotice('');}}><ListOrdered size={20} aria-hidden="true"/><span className="mk-category-reorder-label">Sắp xếp</span></button>
-          <button type="button" className="mk-primary" aria-label="Thêm danh mục" onClick={()=>create(null)}><Plus size={20} aria-hidden="true"/>Thêm</button>
+          <Button type="button" variant="primary" aria-label="Thêm danh mục" onClick={()=>create(null)}><Plus size={20} aria-hidden="true"/>Thêm</Button>
         </>}
       </div>
     </div>
@@ -233,6 +222,6 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     {!reordering&&<section className="mk-card mk-category-archive"><button type="button" className="mk-category-archive-trigger" aria-expanded={archivedOpen} aria-controls={archiveId} onClick={()=>setArchivedOpen(v=>!v)}><Archive size={20}/><span>Danh mục đã lưu trữ ({archived.length})</span>{archivedOpen?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</button><div id={archiveId} hidden={!archivedOpen}>{archived.length?<ul className="mk-category-archive-list">{archived.map(c=><li key={c.id}><CategoryIcon item={c}/><span className="mk-category-copy"><b>{c.path}</b><small>Đã lưu trữ</small></span>{menu(c)}</li>)}</ul>:<p className="mk-category-archive-empty">Chưa có danh mục đã lưu trữ.</p>}</div></section>}
     {editor?.kind==='form'&&<CategoryForm initial={editor.record} existing={editor.existing} refs={refs} onClose={close} onSave={perform}/>}
     {editor?.kind==='move'&&<MoveDialog record={editor.record} onClose={close} onSave={perform}/>}
-    {lifecycle&&<CategoryDialog title={verb+' danh mục'} onClose={close}><p><b>{lifecycle.record.value}</b></p>{reason?<><p role="alert" className="mk-warning">{reason}</p><button className="mk-primary" onClick={close}>Đã hiểu</button></>:<><p>{lifecycle.kind==='archive'?'Danh mục không dùng cho giao dịch mới. Lịch sử vẫn được giữ.'+(affected?' '+affected+' danh mục con đang hoạt động cũng sẽ được lưu trữ.':''):lifecycle.kind==='restore'?'Khôi phục danh mục và các con được lưu trữ cùng cha, nếu có.':'Xóa vĩnh viễn danh mục chưa có dữ liệu tham chiếu.'}</p><div className="mk-category-confirm-actions"><button onClick={close}>Hủy</button><button className={lifecycle.kind==='delete'?'mk-delete-button':'mk-primary'} onClick={()=>{const error=perform({action:lifecycle.kind,id:lifecycle.record.id});if(error)setNotice(error);}}>{verb}</button></div></>}</CategoryDialog>}
+    {lifecycle&&<CategoryDialog title={verb+' danh mục'} onClose={close}><p><b>{lifecycle.record.value}</b></p>{reason?<><p role="alert" className="mk-warning">{reason}</p><Button variant="primary" onClick={close}>Đã hiểu</Button></>:<><p>{lifecycle.kind==='archive'?'Danh mục không dùng cho giao dịch mới. Lịch sử vẫn được giữ.'+(affected?' '+affected+' danh mục con đang hoạt động cũng sẽ được lưu trữ.':''):lifecycle.kind==='restore'?'Khôi phục danh mục và các con được lưu trữ cùng cha, nếu có.':'Xóa vĩnh viễn danh mục chưa có dữ liệu tham chiếu.'}</p><div className="mk-category-confirm-actions"><button onClick={close}>Hủy</button><button className={lifecycle.kind==='delete'?'mk-delete-button':'mk-primary'} onClick={()=>{const error=perform({action:lifecycle.kind,id:lifecycle.record.id});if(error)setNotice(error);}}>{verb}</button></div></>}</CategoryDialog>}
   </section>;
 }

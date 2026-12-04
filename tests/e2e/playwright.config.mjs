@@ -19,11 +19,20 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } }
   ],
-  webServer: {
-    command: 'yarn preview --host 127.0.0.1 --port 4173 --strictPort',
-    cwd: fileURLToPath(new URL('../..', import.meta.url)),
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: false,
-    timeout: 30000
-  }
+  webServer: [
+    {
+      command: 'yarn preview --host 127.0.0.1 --port 4173 --strictPort',
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: false,
+      timeout: 30000
+    },
+    {
+      command: 'yarn dev --host 127.0.0.1 --port 4174 --strictPort',
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      url: 'http://127.0.0.1:4174/src/shared/ui/catalog.html',
+      reuseExistingServer: false,
+      timeout: 30000
+    }
+  ]
 });
