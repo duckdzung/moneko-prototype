@@ -1,5 +1,9 @@
 import { useContext, useState, useId, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, pointerWithin, closestCenter } from '@dnd-kit/core';
+import type { DragEndEvent, CollisionDetection } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, ListOrdered, X, Check } from 'lucide-react';
 import { CategoryDirectory, categoryIcons } from './category-directory';
 import type { CategoryItem, CategoryNode } from './category-directory';
@@ -15,7 +19,8 @@ function CategoryIcon({ item }: { item: CategoryItem }) {
 }
 type Action = 'edit' | 'move' | 'archive' | 'restore' | 'delete';
 type MenuOption = { label: string; run: () => void; destructive?: boolean; disabled?: boolean; Icon: typeof Tags };
-function CategoryMenu({ name, options }: { name: string; options: MenuOption[] }) {
+type SortableHandle = Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setActivatorNodeRef'>;
+function CategoryMenu({ name, options, sortable }: { name: string; options: MenuOption[]; sortable?: SortableHandle }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const items = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
@@ -27,7 +32,7 @@ function CategoryMenu({ name, options }: { name: string; options: MenuOption[] }
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
   return <div className="mk-category-menu-root" ref={root} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
-    <button type="button" ref={trigger} aria-label={'Tùy chọn ' + name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Ellipsis size={20} aria-hidden="true" /></button>
+    <button type="button" {...sortable?.attributes} {...sortable?.listeners} ref={node=>{trigger.current=node;sortable?.setActivatorNodeRef(node);}} className={sortable?'mk-category-grip':undefined} aria-label={(sortable?'Sắp xếp ':'Tùy chọn ') + name} title={sortable?'Giữ và kéo; nhấn để xem thao tác sắp xếp':undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>{sortable?<GripVertical size={20} aria-hidden="true"/>:<Ellipsis size={20} aria-hidden="true"/>}</button>
     {open && <div role="menu" className="mk-category-menu" onKeyDown={e => {
       const buttons = items(), i = buttons.findIndex(x => x === document.activeElement);
       if (e.key === 'Escape') { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
@@ -80,6 +85,27 @@ function MoveDialog({ record, onClose, onSave }: { record: CategoryRecord; onClo
   const [parentId,setParentId] = useState(''),[error,setError] = useState('');
   return <CategoryDialog title="Di chuyển danh mục" onClose={onClose}><p>Chuyển <b>{record.value}</b> sang danh mục cha khác. Giao dịch cũ giữ nguyên ID; thống kê theo nhóm mới.</p><div className="mk-category-move-options" role="group" aria-label="Danh mục cha mới">{parents.map(p => <button type="button" key={p.id} aria-pressed={parentId === p.id} className={parentId === p.id ? 'chosen' : ''} onClick={() => setParentId(p.id)}>{p.value}{parentId === p.id && <Check size={16}/>}</button>)}{!parents.length && <p>Không có danh mục cha phù hợp.</p>}</div>{error && <p role="alert" className="redText">{error}</p>}<button className="mk-primary" disabled={!parentId} onClick={() => { const reason=onSave({ action:'move',id:record.id,parentId }); if(reason)setError(reason); }}>Xác nhận di chuyển</button></CategoryDialog>;
 }
+/* Each sibling list owns its DndContext; drag cannot change parent or type. */
+const siblingCollision: CollisionDetection = args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
+function SiblingSort({ ids, onReorder, children }: { ids:string[]; onReorder:(id:string,targetId:string)=>void; children:ReactNode }) {
+  const sensors=useSensors(
+    useSensor(MouseSensor,{activationConstraint:{distance:6}}),
+    useSensor(TouchSensor,{activationConstraint:{delay:180,tolerance:8}}),
+    useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates,keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space','Tab']}})
+  );
+  const finish=({active,over}:DragEndEvent)=>{
+    if(over&&active.id!==over.id&&ids.includes(String(active.id))&&ids.includes(String(over.id)))onReorder(String(active.id),String(over.id));
+  };
+  return <DndContext sensors={sensors} collisionDetection={siblingCollision} modifiers={[restrictToVerticalAxis]} onDragEnd={finish} autoScroll accessibility={{screenReaderInstructions:{draggable:'Nhấn Space để bắt đầu kéo, phím lên xuống để di chuyển, Space để thả, Escape để hủy. Enter mở menu sắp xếp.'}}}>
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+  </DndContext>;
+}
+function SortableCategoryRow({ id, enabled, as:Tag, className, children }: { id:string; enabled:boolean; as:'div'|'li'; className?:string; children:(sortable:SortableHandle)=>ReactNode }) {
+  const sortable=useSortable({id,disabled:!enabled});
+  const {transform,transition,isDragging,isOver,isSorting,setNodeRef}=sortable;
+  const style=enabled?{transform:transform?'translate3d('+transform.x+'px,'+transform.y+'px,0) scaleX('+transform.scaleX+') scaleY('+transform.scaleY+')':undefined,transition,zIndex:isDragging?20:undefined,position:'relative' as const}:undefined;
+  return <Tag ref={setNodeRef} className={(className??'')+(isDragging?' mk-category-dragging':isSorting&&isOver?' mk-category-drop-target':'')} style={style}>{children(sortable)}</Tag>;
+}
 type Props = { onBack: () => void; refs: CategoryReference[]; onChange: (change: CategoryChange) => string };
 type Editor = { kind:'form'; record:CategoryRecord; existing:boolean } | { kind:'move'; record:CategoryRecord } | { kind:'archive'|'restore'|'delete'; record:CategoryRecord };
 export function CategoryManagement({ onBack, refs, onChange }: Props) {
@@ -87,10 +113,9 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
   const [type,setType] = useState<CategoryType>('expense'), [expanded,setExpanded] = useState<string[]>([]), [archivedOpen,setArchivedOpen] = useState(false), [editor,setEditor] = useState<Editor|null>(null), [notice,setNotice] = useState('');
   const [reordering,setReordering] = useState(false);
   const archiveId = useId();
-  const drag = useRef('');
   const groups = (type === 'expense' ? expenses : incomes).filter(g => !g.archived);
   const archived = allHistoryCats.filter(c => c.type === type && c.archived);
-  const switchType = (next: CategoryType) => { setType(next);setExpanded([]);setArchivedOpen(false);setNotice('');setReordering(false);drag.current=''; };
+  const switchType = (next: CategoryType) => { setType(next);setExpanded([]);setArchivedOpen(false);setNotice('');setReordering(false); };
   const recordFor = (id:string) => categories.find(c => c.id === id)!;
   const create = (parentId: string|null) => {
     const parent = parentId ? recordFor(parentId) : undefined;
@@ -122,16 +147,14 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
       {label:'Xóa',Icon:Trash2,destructive:true,run:()=>action(c.id,'delete')}
     ]}/>;
   };
-  const reorderControls = (item:CategoryItem) => {
-    const c=recordFor(item.id), peers=siblings(categories,c.type,c.parentId).filter(x=>isCategoryActive(categories,x.id));
+  const reorderMenu = (item:CategoryItem,sortable:SortableHandle) => {
+    const c=recordFor(item.id),peers=siblings(categories,c.type,c.parentId).filter(x=>isCategoryActive(categories,x.id));
     const i=peers.findIndex(x=>x.id===c.id);
-    return <div className="mk-category-reorder-actions" role="group" aria-label={'Sắp xếp '+item.value}>
-      <button type="button" aria-label={'Đưa '+item.value+' lên trên'} disabled={i<=0} onClick={()=>reorder(c.id,peers[i-1].id)}><ArrowUp size={20} aria-hidden="true"/></button>
-      <button type="button" aria-label={'Đưa '+item.value+' xuống dưới'} disabled={i>=peers.length-1} onClick={()=>reorder(c.id,peers[i+1].id)}><ArrowDown size={20} aria-hidden="true"/></button>
-    </div>;
+    return <CategoryMenu name={item.value} sortable={sortable} options={[
+      {label:'Lên trên',Icon:ArrowUp,disabled:i<=0,run:()=>reorder(c.id,peers[i-1].id)},
+      {label:'Xuống dưới',Icon:ArrowDown,disabled:i>=peers.length-1,run:()=>reorder(c.id,peers[i+1].id)}
+    ]}/>;
   };
-  const grip = (id:string) => <span className="mk-category-grip" draggable onDragStart={e=>{drag.current=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{drag.current='';}} title="Kéo để sắp xếp"><GripVertical size={18} aria-hidden="true"/></span>;
-  const drop = (id:string) => ({ onDragOver:(e:React.DragEvent)=>{if(reordering&&drag.current){e.preventDefault();e.dataTransfer.dropEffect='move';}},onDrop:(e:React.DragEvent)=>{e.preventDefault();e.stopPropagation();if(reordering&&drag.current)reorder(drag.current,id);drag.current='';} });
   const close=()=>setEditor(null);
   const lifecycle=editor && editor.kind!=='form' && editor.kind!=='move' ? editor : null;
   const reason=lifecycle?categoryActionReason(categories,lifecycle.record.id,lifecycle.kind,refs):'';
@@ -143,22 +166,22 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     <div className="mk-category-list-heading">
       <div className="mk-category-heading-copy"><h2>{reordering?'Sắp xếp danh mục':'Danh mục hoạt động'}</h2><small>{groups.length} nhóm</small></div>
       <div className="mk-category-toolbar-actions" role="group" aria-label="Thao tác danh mục">
-        {reordering?<button type="button" className="mk-primary" onClick={()=>{setReordering(false);drag.current='';}}><Check size={20} aria-hidden="true"/>Xong</button>:<>
+        {reordering?<button type="button" className="mk-primary" onClick={()=>{setReordering(false);}}><Check size={20} aria-hidden="true"/>Xong</button>:<>
           <button type="button" className="mk-category-reorder-entry" aria-label="Sắp xếp" title="Sắp xếp" disabled={!groups.length} onClick={()=>{setReordering(true);setArchivedOpen(false);setNotice('');}}><ListOrdered size={20} aria-hidden="true"/><span className="mk-category-reorder-label">Sắp xếp</span></button>
           <button type="button" className="mk-primary" aria-label="Thêm danh mục" onClick={()=>create(null)}><Plus size={20} aria-hidden="true"/>Thêm</button>
         </>}
       </div>
     </div>
-    {reordering&&<p className="mk-category-reorder-hint" role="status">Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.</p>}
+    {reordering&&<p className="mk-category-reorder-hint" role="status">Giữ và kéo biểu tượng để sắp xếp. Nhấn biểu tượng để xem thao tác lên/xuống.</p>}
     {notice&&<p role="status" className="mk-sub">{notice}</p>}
     <div className="mk-card mk-category-tree" key={type} aria-label="Danh mục hoạt động">
-      {groups.length?groups.map(group=>{
+      <SiblingSort ids={groups.map(g=>g.id)} onReorder={reorder}>{groups.length?groups.map(group=>{
         const children=(group.children??[]).filter(c=>!c.archived),label=children.length+' danh mục con',open=children.length>0&&expanded.includes(group.id),id='category-children-'+group.id;
-        return <div className="mk-category-group" key={group.id}>
-          <div className="mk-category-row-wrap" {...(reordering?drop(group.id):{})}>{reordering&&grip(group.id)}{children.length>0?<button type="button" className="mk-category-parent-row mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}><span className="mk-category-disclosure" aria-hidden="true">{open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</span><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></button>:<div className="mk-category-parent-row"><span className="mk-category-disclosure" aria-hidden="true"/><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div>}{reordering?reorderControls(group):menu(group)}</div>
-          <ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><li key={c.id} {...(reordering?drop(c.id):{})}>{reordering&&grip(c.id)}<CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{reordering?reorderControls(c):menu(c)}</li>)}</ul>
-        </div>;
-      }):<div className="mk-category-list-empty"><Tags size={28}/><p>Chưa có danh mục hoạt động.</p></div>}
+        return <SortableCategoryRow as="div" className="mk-category-group" key={group.id} id={group.id} enabled={reordering}>{sortable=><>
+          <div className="mk-category-row-wrap">{children.length>0?<button type="button" className="mk-category-parent-row mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}><span className="mk-category-disclosure" aria-hidden="true">{open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</span><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></button>:<div className="mk-category-parent-row"><span className="mk-category-disclosure" aria-hidden="true"/><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div>}{reordering?reorderMenu(group,sortable):menu(group)}</div>
+          <SiblingSort ids={open?children.map(c=>c.id):[]} onReorder={reorder}><ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><SortableCategoryRow as="li" key={c.id} id={c.id} enabled={reordering&&open}>{childSortable=><><CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{reordering?reorderMenu(c,childSortable):menu(c)}</>}</SortableCategoryRow>)}</ul></SiblingSort>
+        </>}</SortableCategoryRow>;
+      }):<div className="mk-category-list-empty"><Tags size={28}/><p>Chưa có danh mục hoạt động.</p></div>}</SiblingSort>
     </div>
     {!reordering&&<section className="mk-card mk-category-archive"><button type="button" className="mk-category-archive-trigger" aria-expanded={archivedOpen} aria-controls={archiveId} onClick={()=>setArchivedOpen(v=>!v)}><Archive size={20}/><span>Danh mục đã lưu trữ ({archived.length})</span>{archivedOpen?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</button><div id={archiveId} hidden={!archivedOpen}>{archived.length?<ul className="mk-category-archive-list">{archived.map(c=><li key={c.id}><CategoryIcon item={c}/><span className="mk-category-copy"><b>{c.path}</b><small>Đã lưu trữ</small></span>{menu(c)}</li>)}</ul>:<p className="mk-category-archive-empty">Chưa có danh mục đã lưu trữ.</p>}</div></section>}
     {editor?.kind==='form'&&<CategoryForm initial={editor.record} existing={editor.existing} refs={refs} onClose={close} onSave={perform}/>}
