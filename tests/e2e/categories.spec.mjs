@@ -446,7 +446,7 @@ test('DUC-12: reorder mode shows trailing drag handle and fallback menu, preserv
   await tree.getByRole('menuitem',{name:'Xuống dưới',exact:true}).click();
   await expect(tree.getByRole('menu')).toHaveCount(0);
   await expect(tree.locator('.mk-category-parent-row b').first()).toHaveText('Sinh hoạt');
-  await tree.getByRole('button',{name:'Đưa Đồ uống lên trên'}).click();
+  await reorderMenu(page,'Đồ uống','Lên trên');
   const food=tree.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
   await expect(food.locator('.mk-category-child-list .mk-category-copy')).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
   await dragCategory(page,testInfo,handle,tree.locator('.mk-category-row-wrap').filter({hasText:'Sinh hoạt'}));
@@ -521,6 +521,7 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
+  await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Escape');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(0);
   await expect(names).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
@@ -528,6 +529,7 @@ test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within sibli
   await page.keyboard.press('Space');
   await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
+  await expect(food.locator('li').filter({hasText:'Đồ uống'})).toHaveClass(/mk-category-drop-target/);
   await page.keyboard.press('Space');
   await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
   await expect(tree.getByRole('menu')).toHaveCount(0);
