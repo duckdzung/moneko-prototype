@@ -3,7 +3,7 @@ import { rowKind, rowAccountEffect } from '@/components/accounts/account-utils';
 import { CategoryDirectory } from '@/components/categories/category-directory';
 import { money } from '@/shared/business/money';
 import { TransactionRowView } from '@/shared/business/TransactionRowView';
-import { AccountDirectory, useAccountDirectory } from '@/components/accounts/account-directory';
+import { useAccountDirectory } from '@/components/accounts/account-directory';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 
 export function TransactionRow({

@@ -42,15 +42,14 @@ jobs:
           printf '%s\n' "$code" > foundation-evidence/yarn-audit-exit.txt
           tail -n 2 foundation-evidence/yarn-audit.jsonl
           echo "Audit exit $code; findings/registry errors require explicit disposition before final review."
-      - name: Resolve isolated Playwright lock for review (no runtime change)
+      - name: Verify pinned Playwright lock and advisory audit
         if: always()
         run: |
-          mkdir -p foundation-evidence /tmp/moneko-playwright-lock
-          cp tests/e2e/package.json /tmp/moneko-playwright-lock/
-          cd /tmp/moneko-playwright-lock
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          cp package-lock.json "$GITHUB_WORKSPACE/foundation-evidence/playwright-package-lock.json"
-          npm audit --json > "$GITHUB_WORKSPACE/foundation-evidence/playwright-audit.json"
+          mkdir -p foundation-evidence
+          cp tests/e2e/package-lock.json foundation-evidence/playwright-package-lock.json
+          test "$(sha256sum tests/e2e/package-lock.json | cut -d' ' -f1)" = a97844df093a8542378be3b6bdf17b5e2e283f997e859d132a8bd8a815fe660d
+          npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+          npm audit --prefix tests/e2e --json > foundation-evidence/playwright-audit.json
       - name: Verify unchanged app lock
         if: always()
         run: git diff --exit-code -- package.json yarn.lock

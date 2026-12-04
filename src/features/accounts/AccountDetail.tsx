@@ -7,7 +7,7 @@ import { accountTypeLabel, belongsToAccount } from '@/components/accounts/accoun
 import type { AccountAction } from '@/components/accounts/account-utils';
 import { money } from '@/shared/business/money';
 import { isoDate } from '@/components/transactions/transaction-utils';
-import { AccountDirectory, useAccountDirectory } from '@/components/accounts/account-directory';
+import { useAccountDirectory } from '@/components/accounts/account-directory';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 

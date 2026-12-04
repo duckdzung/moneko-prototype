@@ -1,6 +1,6 @@
 import '@/components/generated/OverviewResponsive.css';
 import { historyTypes } from '@/features/transactions/transaction-presentation';
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { normalizePath, pathForView, recurringPath, viewForPath } from './routes';
 import type { Screens } from './routes';

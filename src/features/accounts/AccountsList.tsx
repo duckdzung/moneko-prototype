@@ -3,7 +3,7 @@ import { Button } from '@/shared/ui/Controls';
 import { Wallet, Plus, ChevronRight, ChevronDown, Archive } from 'lucide-react';
 import { accountGroups, accountTypeLabel } from '@/components/accounts/account-utils';
 import { money } from '@/shared/business/money';
-import { AccountDirectory, useAccountDirectory } from '@/components/accounts/account-directory';
+import { useAccountDirectory } from '@/components/accounts/account-directory';
 import { NekoMascot } from '@/shared/brand/Brand';
 
 export function AccountsList({ balances, total, onSelect, onAdd }: {

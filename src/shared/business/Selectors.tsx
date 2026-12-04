@@ -133,7 +133,7 @@ export function CategorySelector({
     ...g,
     children: (g.children ?? []).filter(c => allowed(c) && (!q || normalize(g.value).includes(q) || normalize(c.value).includes(q)))
   })).filter(g => allowed(g) && (!q || normalize(g.value).includes(q)) || g.children.length);
-  const row = (o: CategoryItem, path: string) => <button type="button" disabled={!allowed(o)} aria-pressed={value === o.id} className={'mk-category-choice ' + (value === o.id ? 'chosen' : '')} onClick={() => choose(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.value}{o.archived && <small>Đã lưu trữ</small>}</span>{value === o.id && <Check size={18} className="mk-select-check" />}</button>;
+  const row = (o: CategoryItem, _path: string) => <button type="button" disabled={!allowed(o)} aria-pressed={value === o.id} className={'mk-category-choice ' + (value === o.id ? 'chosen' : '')} onClick={() => choose(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.value}{o.archived && <small>Đã lưu trữ</small>}</span>{value === o.id && <Check size={18} className="mk-select-check" />}</button>;
   return <div className="mk-select-field" ref={root} onBlur={e => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
   }} onKeyDown={e => {

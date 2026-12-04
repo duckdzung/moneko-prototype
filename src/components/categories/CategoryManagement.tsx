@@ -6,7 +6,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, ListOrdered, X, Check } from 'lucide-react';
 import { CategoryDirectory, categoryIcons } from './category-directory';
-import type { CategoryItem, CategoryNode } from './category-directory';
+import type { CategoryItem } from './category-directory';
 import { categoryActionReason, categoryHasReferences, categorySubtree, isCategoryActive, siblings } from './category-utils';
 import type { CategoryType, CategoryRecord, CategoryReference, CategoryChange } from './category-utils';
 import { Button, Input, Alert } from '../../shared/ui/Controls';
@@ -145,7 +145,7 @@ function SortableCategoryRow({ id, enabled, as:Tag, className, children }: { id:
   useEffect(()=>{if(keyboardTarget)node.current?.scrollIntoView({block:'nearest'});},[keyboardTarget]);
   const style=enabled?{transform:transform?'translate3d('+transform.x+'px,'+transform.y+'px,0) scaleX('+transform.scaleX+') scaleY('+transform.scaleY+')':undefined,transition,zIndex:isDragging?20:undefined,position:'relative' as const}:undefined;
   const handle:SortableHandle={...sortable,keyboardActive,keyboardKeyDown:event=>keyboard.keyDown(id,event),cancelKeyboard:()=>keyboard.cancel(id)};
-  return <Tag ref={element=>{node.current=element;setNodeRef(element);}} className={(className??'')+(isDragging||keyboardActive?' mk-category-dragging':keyboardTarget||isSorting&&isOver?' mk-category-drop-target':'')} style={style}>{children(handle)}</Tag>;
+  return <Tag ref={(element: HTMLDivElement | HTMLLIElement | null)=>{node.current=element;setNodeRef(element);}} className={(className??'')+(isDragging||keyboardActive?' mk-category-dragging':keyboardTarget||isSorting&&isOver?' mk-category-drop-target':'')} style={style}>{children(handle)}</Tag>;
 }
 
 type Props = { onBack: () => void; refs: CategoryReference[]; onChange: (change: CategoryChange) => Promise<string> };

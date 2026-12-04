@@ -1,7 +1,7 @@
 import { historyTypes } from './transaction-presentation';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Button } from '@/shared/ui/Controls';
-import { LayoutDashboard, ArrowLeftRight, Wallet, ArrowUpRight, ArrowDownLeft, ChevronRight, X, ChevronDown, Check, Search, Calendar, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, X, ChevronDown, Check, Search, Calendar, SlidersHorizontal } from 'lucide-react';
 import { summarizeRows } from '@/components/accounts/account-utils';
 import { compatibleCategory as categoryTypeMatches } from '@/components/categories/category-utils';
 import { CategoryDirectory } from '@/components/categories/category-directory';
@@ -10,7 +10,7 @@ import { money } from '@/shared/business/money';
 import { businessDate as localDate, isoDate, validDate, filterTransactions, feeMatches } from '@/components/transactions/transaction-utils';
 import type { TransactionFilter as HistoryFilter } from '@/components/transactions/transaction-utils';
 import type { Rule, RecurringAction } from '@/components/recurring/recurring-utils';
-import { AccountDirectory, useAccountDirectory } from '@/components/accounts/account-directory';
+import { useAccountDirectory } from '@/components/accounts/account-directory';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { NekoMascot } from '@/shared/brand/Brand';
