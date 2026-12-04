@@ -1,0 +1,63 @@
+name: DUC-23 foundation audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/foundation-audit.yml'
+      - 'scripts/foundation-audit.mjs'
+      - 'src/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'tsconfig*.json'
+      - 'tests/e2e/**'
+      - 'eslint.config.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - run: yarn install --frozen-lockfile --non-interactive
+      - run: yarn build
+      - name: Collect strict diagnostics, source references, exact lock graph and bundle
+        run: node scripts/foundation-audit.mjs
+      - name: Full locked Yarn advisory audit (evidence, disposition required)
+        if: always()
+        run: |
+          mkdir -p foundation-evidence
+          set +e
+          yarn audit --json > foundation-evidence/yarn-audit.jsonl 2> foundation-evidence/yarn-audit.stderr
+          code=$?
+          set -e
+          printf '%s\n' "$code" > foundation-evidence/yarn-audit-exit.txt
+          tail -n 2 foundation-evidence/yarn-audit.jsonl
+          echo "Audit exit $code; findings/registry errors require explicit disposition before final review."
+      - name: Resolve isolated Playwright lock for review (no runtime change)
+        if: always()
+        run: |
+          mkdir -p foundation-evidence /tmp/moneko-playwright-lock
+          cp tests/e2e/package.json /tmp/moneko-playwright-lock/
+          cd /tmp/moneko-playwright-lock
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cp package-lock.json "$GITHUB_WORKSPACE/foundation-evidence/playwright-package-lock.json"
+          npm audit --json > "$GITHUB_WORKSPACE/foundation-evidence/playwright-audit.json"
+      - name: Verify unchanged app lock
+        if: always()
+        run: git diff --exit-code -- package.json yarn.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-audit-evidence
+          path: foundation-evidence/
+          if-no-files-found: error
+          retention-days: 7
