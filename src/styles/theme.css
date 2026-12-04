@@ -1,0 +1,55 @@
+/* Namespaced utilities; the legacy export theme remains unchanged in DUC-15. */
+@theme inline {
+  --color-mk-primary: var(--mk-primary);
+  --color-mk-primary-hover: var(--mk-primary-hover);
+  --color-mk-primary-pressed: var(--mk-primary-pressed);
+  --color-mk-secondary: var(--mk-secondary);
+  --color-mk-accent: var(--mk-accent);
+  --color-mk-background: var(--mk-background);
+  --color-mk-surface: var(--mk-surface);
+  --color-mk-surface-muted: var(--mk-surface-muted);
+  --color-mk-border: var(--mk-border);
+  --color-mk-input-border: var(--mk-input-border);
+  --color-mk-foreground: var(--mk-foreground);
+  --color-mk-foreground-muted: var(--mk-foreground-muted);
+  --color-mk-on-primary: var(--mk-on-primary);
+  --color-mk-disabled-bg: var(--mk-disabled-bg);
+  --color-mk-disabled-text: var(--mk-disabled-text);
+  --color-mk-focus: var(--mk-focus);
+  --color-mk-income: var(--mk-income);
+  --color-mk-income-bg: var(--mk-income-bg);
+  --color-mk-success: var(--mk-success);
+  --color-mk-success-bg: var(--mk-success-bg);
+  --color-mk-expense: var(--mk-expense);
+  --color-mk-expense-bg: var(--mk-expense-bg);
+  --color-mk-danger: var(--mk-danger);
+  --color-mk-danger-bg: var(--mk-danger-bg);
+  --color-mk-warning: var(--mk-warning);
+  --color-mk-warning-bg: var(--mk-warning-bg);
+  --color-mk-info: var(--mk-info);
+  --color-mk-info-bg: var(--mk-info-bg);
+  --color-mk-neutral: var(--mk-neutral);
+  --color-mk-neutral-bg: var(--mk-neutral-bg);
+  --color-mk-chart-income: var(--mk-chart-income);
+  --color-mk-chart-expense: var(--mk-chart-expense);
+  --color-mk-chart-warning: var(--mk-chart-warning);
+  --color-mk-on-danger: var(--mk-on-danger);
+  --font-mk: var(--mk-font);
+  --text-mk-display: var(--mk-size-display);
+  --text-mk-h1: var(--mk-size-h1);
+  --text-mk-h2: var(--mk-size-h2);
+  --text-mk-h3: var(--mk-size-h3);
+  --text-mk-body: var(--mk-size-body);
+  --text-mk-caption: var(--mk-size-caption);
+  --radius-mk-input: var(--mk-radius-input);
+  --radius-mk-button: var(--mk-radius-button);
+  --radius-mk-card: var(--mk-radius-card);
+  --radius-mk-dialog: var(--mk-radius-dialog);
+}
+
+/* Media queries cannot consume runtime CSS custom properties.
+ * These utility breakpoints mirror the approved legacy 768/1024 CSS boundaries. */
+@theme {
+  --breakpoint-mk-tablet: 48rem;
+  --breakpoint-mk-desktop: 64rem;
+}
