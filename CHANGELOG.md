@@ -1,5 +1,23 @@
 # Moneko Prototype — Changelog
 
+## Recurring milestone — 2026-12-04 (target tag: v0.5.0)
+
+**Status:** User-approved and merged into main via [PR #4](https://github.com/duckdzung/moneko-prototype/pull/4). Release tag creation is pending; tag target is the verified merge commit `c69bdef782335ad4601167e195abcbee4c6b8981`.
+
+### Added
+- Pure recurrence calendar and state engine: daily/weekly/monthly/yearly custom intervals, original calendar anchors, inclusive end, explicit past-period selection, active catch-up and automatic Ended.
+- App-root in-memory scheduler (initialization, 30s interval, focus and visible return); pause/resume and edit cutoff semantics, atomic rule/ledger updates.
+- Occurrence journal keyed by rule ID and original occurrence date, linked transaction history; edited/deleted transactions do not replay; rule deletion retains transactions.
+- Retry notice and validation/precision guards, responsive dialogs and keyboard focus.
+
+### Verification
+- User approved review and merge. [Final CI](https://github.com/duckdzung/moneko-prototype/actions/runs/47305366554): 60/60 unit and 84/84 Chromium E2E (42 desktop, 42 mobile), build and lint passed; reviewed head `c0f9bb9f1d1fae28b16b9d4dcc00052fd27b4b49`.
+- All 107 prior tests retained, 37 added; comparison to merge commit has zero file differences.
+- No new dependencies. Last correction was test-only.
+
+### Remaining scope
+Prototype only: in-memory session scheduler, 5000 occurrences per rule per batch, no durable persistence, production scheduler or cross-device idempotency. Mobile emulation is not real-device certification. Production DUC-8 remains Backlog; DUC-12 In Progress. Next: Frontend Foundation (DUC-13/14), before Budgets/Reports.
+
 ## Transactions milestone — 2026-12-04 (target tag: v0.4.0)
 
 **Status:** User-approved and merged into main via [PR #3](https://github.com/duckdzung/moneko-prototype/pull/3). Release tag creation is pending; tag target is the verified merge commit `c4e5106a302c8c645014ed92e467ddd04fb2be6f`.
