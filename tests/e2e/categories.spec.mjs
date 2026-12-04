@@ -72,7 +72,7 @@ async function goCategories(page) {
   await page.getByRole('button',{name:/^Danh mục Quản lý/}).click();
 }
 async function expand(page,name) {
-  const trigger=page.locator('.mk-category-tree').getByRole('button',{name:new RegExp('^'+name+' \\d+ danh mục con)});
+  const trigger=page.locator('.mk-category-tree').getByRole('button',{name:new RegExp('^'+name+' \\d+ danh mục con$')});
   if(await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
 }
 async function action(page,name,label,archived=false) {
