@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +29,6 @@ jobs:
       - name: Build
         run: yarn build
       - name: Lint
-        continue-on-error: true
         run: yarn lint
       - name: Install isolated Playwright tools
         run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
