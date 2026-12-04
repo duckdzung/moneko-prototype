@@ -85,11 +85,12 @@ type Editor = { kind:'form'; record:CategoryRecord; existing:boolean } | { kind:
 export function CategoryManagement({ onBack, refs, onChange }: Props) {
   const { categories, expenses, incomes, allHistoryCats } = useContext(CategoryDirectory);
   const [type,setType] = useState<CategoryType>('expense'), [expanded,setExpanded] = useState<string[]>([]), [archivedOpen,setArchivedOpen] = useState(false), [editor,setEditor] = useState<Editor|null>(null), [notice,setNotice] = useState('');
+  const [reordering,setReordering] = useState(false);
   const archiveId = useId();
   const drag = useRef('');
   const groups = (type === 'expense' ? expenses : incomes).filter(g => !g.archived);
   const archived = allHistoryCats.filter(c => c.type === type && c.archived);
-  const switchType = (next: CategoryType) => { setType(next);setExpanded([]);setArchivedOpen(false);setNotice(''); };
+  const switchType = (next: CategoryType) => { setType(next);setExpanded([]);setArchivedOpen(false);setNotice('');setReordering(false);drag.current=''; };
   const recordFor = (id:string) => categories.find(c => c.id === id)!;
   const create = (parentId: string|null) => {
     const parent = parentId ? recordFor(parentId) : undefined;
@@ -114,19 +115,23 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
   const menu = (item:CategoryItem) => {
     const c=recordFor(item.id);
     if(item.archived)return <CategoryMenu name={item.value} options={[{label:'Khôi phục',Icon:ArchiveRestore,run:()=>action(item.id,'restore')},{label:'Xóa',Icon:Trash2,destructive:true,run:()=>action(item.id,'delete')}]}/>;
-    const peers=siblings(categories,c.type,c.parentId).filter(x=>isCategoryActive(categories,x.id));
-    const i=peers.findIndex(x=>x.id===c.id);
     return <CategoryMenu name={item.value} options={[
       {label:'Chỉnh sửa',Icon:Pencil,run:()=>action(c.id,'edit')},
       ...(c.parentId!==null?[{label:'Di chuyển',Icon:MoveRight,run:()=>action(c.id,'move')}]:[{label:'Thêm danh mục con',Icon:Plus,run:()=>create(c.id)}]),
-      {label:'Lên trên',Icon:ArrowUp,disabled:i<=0,run:()=>reorder(c.id,peers[i-1].id)},
-      {label:'Xuống dưới',Icon:ArrowDown,disabled:i>=peers.length-1,run:()=>reorder(c.id,peers[i+1].id)},
       {label:'Lưu trữ',Icon:Archive,run:()=>action(c.id,'archive')},
       {label:'Xóa',Icon:Trash2,destructive:true,run:()=>action(c.id,'delete')}
     ]}/>;
   };
+  const reorderControls = (item:CategoryItem) => {
+    const c=recordFor(item.id), peers=siblings(categories,c.type,c.parentId).filter(x=>isCategoryActive(categories,x.id));
+    const i=peers.findIndex(x=>x.id===c.id);
+    return <div className="mk-category-reorder-actions" role="group" aria-label={'Sắp xếp '+item.value}>
+      <button type="button" aria-label={'Đưa '+item.value+' lên trên'} disabled={i<=0} onClick={()=>reorder(c.id,peers[i-1].id)}><ArrowUp size={20} aria-hidden="true"/></button>
+      <button type="button" aria-label={'Đưa '+item.value+' xuống dưới'} disabled={i>=peers.length-1} onClick={()=>reorder(c.id,peers[i+1].id)}><ArrowDown size={20} aria-hidden="true"/></button>
+    </div>;
+  };
   const grip = (id:string) => <span className="mk-category-grip" draggable onDragStart={e=>{drag.current=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{drag.current='';}} title="Kéo để sắp xếp"><GripVertical size={18} aria-hidden="true"/></span>;
-  const drop = (id:string) => ({ onDragOver:(e:React.DragEvent)=>{if(drag.current){e.preventDefault();e.dataTransfer.dropEffect='move';}},onDrop:(e:React.DragEvent)=>{e.preventDefault();e.stopPropagation();if(drag.current)reorder(drag.current,id);drag.current='';} });
+  const drop = (id:string) => ({ onDragOver:(e:React.DragEvent)=>{if(reordering&&drag.current){e.preventDefault();e.dataTransfer.dropEffect='move';}},onDrop:(e:React.DragEvent)=>{e.preventDefault();e.stopPropagation();if(reordering&&drag.current)reorder(drag.current,id);drag.current='';} });
   const close=()=>setEditor(null);
   const lifecycle=editor && editor.kind!=='form' && editor.kind!=='move' ? editor : null;
   const reason=lifecycle?categoryActionReason(categories,lifecycle.record.id,lifecycle.kind,refs):'';
@@ -135,18 +140,19 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
   return <section className="mk-category-page" aria-label="Quản lý danh mục">
     <button type="button" className="mk-category-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true"/>Cài đặt</button>
     <div className="mk-category-type-tabs" role="group" aria-label="Loại danh mục"><button type="button" aria-pressed={type==='expense'} className={type==='expense'?'chosen':''} onClick={()=>switchType('expense')}>Chi tiêu</button><button type="button" aria-pressed={type==='income'} className={type==='income'?'chosen':''} onClick={()=>switchType('income')}>Thu nhập</button></div>
-    <div className="mk-category-list-heading"><div><h2>Danh mục hoạt động</h2><small>{groups.length} nhóm</small></div><button type="button" className="mk-primary" onClick={()=>create(null)}><Plus size={18}/>Thêm danh mục</button></div>
+    <div className="mk-category-list-heading"><div><h2>Danh mục hoạt động</h2><small>{groups.length} nhóm</small></div><button type="button" className="mk-primary" onClick={()=>reordering?(setReordering(false),drag.current=''):create(null)}>{reordering?<Check size={18}/>:<Plus size={18}/>} {reordering?'Xong':'Thêm danh mục'}</button></div>
+    {reordering?<p className="mk-category-reorder-hint" role="status">Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.</p>:<button type="button" className="mk-category-reorder-entry" disabled={!groups.length} onClick={()=>{setReordering(true);setArchivedOpen(false);setNotice('');}}><GripVertical size={18} aria-hidden="true"/>Sắp xếp</button>}
     {notice&&<p role="status" className="mk-sub">{notice}</p>}
     <div className="mk-card mk-category-tree" key={type} aria-label="Danh mục hoạt động">
       {groups.length?groups.map(group=>{
         const children=(group.children??[]).filter(c=>!c.archived),label=children.length+' danh mục con',open=children.length>0&&expanded.includes(group.id),id='category-children-'+group.id;
         return <div className="mk-category-group" key={group.id}>
-          <div className="mk-category-row-wrap" {...drop(group.id)}>{grip(group.id)}<div className="mk-category-parent-row"><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div><div className="mk-category-row-actions">{children.length>0?<button type="button" className="mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} title={open?'Thu gọn':'Mở rộng'} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}>{open?<ChevronDown size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}</button>:null}{menu(group)}</div></div>
-          <ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><li key={c.id} {...drop(c.id)}>{grip(c.id)}<CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{menu(c)}</li>)}</ul>
+          <div className="mk-category-row-wrap" {...(reordering?drop(group.id):{})}>{reordering&&grip(group.id)}{children.length>0?<button type="button" className="mk-category-parent-row mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}><span className="mk-category-disclosure" aria-hidden="true">{open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</span><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></button>:<div className="mk-category-parent-row"><span className="mk-category-disclosure" aria-hidden="true"/><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div>}{reordering?reorderControls(group):menu(group)}</div>
+          <ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><li key={c.id} {...(reordering?drop(c.id):{})}>{reordering&&grip(c.id)}<CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{reordering?reorderControls(c):menu(c)}</li>)}</ul>
         </div>;
       }):<div className="mk-category-list-empty"><Tags size={28}/><p>Chưa có danh mục hoạt động.</p></div>}
     </div>
-    <section className="mk-card mk-category-archive"><button type="button" className="mk-category-archive-trigger" aria-expanded={archivedOpen} aria-controls={archiveId} onClick={()=>setArchivedOpen(v=>!v)}><Archive size={20}/><span>Danh mục đã lưu trữ ({archived.length})</span>{archivedOpen?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</button><div id={archiveId} hidden={!archivedOpen}>{archived.length?<ul className="mk-category-archive-list">{archived.map(c=><li key={c.id}><CategoryIcon item={c}/><span className="mk-category-copy"><b>{c.path}</b><small>Đã lưu trữ</small></span>{menu(c)}</li>)}</ul>:<p className="mk-category-archive-empty">Chưa có danh mục đã lưu trữ.</p>}</div></section>
+    {!reordering&&<section className="mk-card mk-category-archive"><button type="button" className="mk-category-archive-trigger" aria-expanded={archivedOpen} aria-controls={archiveId} onClick={()=>setArchivedOpen(v=>!v)}><Archive size={20}/><span>Danh mục đã lưu trữ ({archived.length})</span>{archivedOpen?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</button><div id={archiveId} hidden={!archivedOpen}>{archived.length?<ul className="mk-category-archive-list">{archived.map(c=><li key={c.id}><CategoryIcon item={c}/><span className="mk-category-copy"><b>{c.path}</b><small>Đã lưu trữ</small></span>{menu(c)}</li>)}</ul>:<p className="mk-category-archive-empty">Chưa có danh mục đã lưu trữ.</p>}</div></section>}
     {editor?.kind==='form'&&<CategoryForm initial={editor.record} existing={editor.existing} refs={refs} onClose={close} onSave={perform}/>}
     {editor?.kind==='move'&&<MoveDialog record={editor.record} onClose={close} onSave={perform}/>}
     {lifecycle&&<CategoryDialog title={verb+' danh mục'} onClose={close}><p><b>{lifecycle.record.value}</b></p>{reason?<><p role="alert" className="mk-warning">{reason}</p><button className="mk-primary" onClick={close}>Đã hiểu</button></>:<><p>{lifecycle.kind==='archive'?'Danh mục không dùng cho giao dịch mới. Lịch sử vẫn được giữ.'+(affected?' '+affected+' danh mục con đang hoạt động cũng sẽ được lưu trữ.':''):lifecycle.kind==='restore'?'Khôi phục danh mục và các con được lưu trữ cùng cha, nếu có.':'Xóa vĩnh viễn danh mục chưa có dữ liệu tham chiếu.'}</p><div className="mk-category-confirm-actions"><button onClick={close}>Hủy</button><button className={lifecycle.kind==='delete'?'mk-delete-button':'mk-primary'} onClick={()=>{const error=perform({action:lifecycle.kind,id:lifecycle.record.id});if(error)setNotice(error);}}>{verb}</button></div></>}</CategoryDialog>}
