@@ -78,3 +78,9 @@ test('DUC-21 session: reject stale or inconsistent same-revision responses',asyn
   const inconsistent=createHttpLedgerSession({read:async()=>next,execute:async()=>({ok:true,data:altered})},next);
   assert.equal((await inconsistent.execute(tx())).error.code,'RECONCILIATION_REQUIRED');assert.equal(inconsistent.getState().snapshot,next);
 });
+
+test('DUC-21 session: real API mode never triggers prototype recurring sync on account change',async()=>{
+  const store=fixture(),commands=[];
+  const session=createHttpLedgerSession({read:async()=>store.read(),execute:async command=>{commands.push(command.type);return store.execute(command);}},store.read(),{refreshRecurring:false});
+  assert.equal((await session.execute(account)).ok,true);assert.deepEqual(commands,['account.save']);
+});

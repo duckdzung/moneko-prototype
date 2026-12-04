@@ -32,7 +32,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
   existing?: PrototypeAccount;
   openingLocked: boolean;
   onClose: () => void;
-  onSave: (input: AccountInput) => string | undefined;
+  onSave: (input: AccountInput) => Promise<string | undefined>;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -44,10 +44,13 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
     tone: existing?.tone ?? 'green', note: existing?.note ?? ''
   }));
   const original = useRef(JSON.stringify(draft));
-  useDraftNavigation(() => ({ dirty: JSON.stringify(draft) !== original.current, busy: false }));
+  const saving=useRef(false);
+  const [pending,setPending]=useState(false);
+  useDraftNavigation(() => ({ dirty: JSON.stringify(draft) !== original.current, busy: saving.current }));
   const [error, setError] = useState('');
   const patch = (change: Partial<typeof draft>) => { setDraft(old => ({ ...old, ...change })); setError(''); };
   const close = () => {
+    if(saving.current)return;
     if (!allowDiscard(JSON.stringify(draft), original.current)) return;
     onClose();
   };
@@ -55,16 +58,19 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
   const balance = amount === 0 ? 0 : (draft.negative ? -amount : amount);
   const selectedIcon = accountIconChoices[draft.iconIndex].Icon;
   const PreviewIcon = selectedIcon;
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(saving.current)return;
     if (!draft.label.trim() || !Number.isSafeInteger(balance) || (openingLocked && balance !== existing?.openingBalance)) {
       setError('Nhập tên tài khoản và số dư VND hợp lệ.');
       return;
     }
-    const failure = onSave({ label: draft.label.trim(), type: draft.type, openingBalance: openingLocked ? existing!.openingBalance : balance, Icon: selectedIcon, tone: draft.tone, note: draft.note.trim() });
+    saving.current=true;setPending(true);
+    const failure = await onSave({ label: draft.label.trim(), type: draft.type, openingBalance: openingLocked ? existing!.openingBalance : balance, Icon: selectedIcon, tone: draft.tone, note: draft.note.trim() });
+    saving.current=false;setPending(false);
     if (failure) setError(failure);
   };
-  return <DialogSurface kind="form" className="mk-account-form" aria-labelledby={titleId} onDismiss={close} onSubmit={submit} initialFocusRef={closeRef}>
+  return <DialogSurface kind="form" className="mk-account-form" aria-labelledby={titleId} onDismiss={close} onSubmit={submit} busy={pending} initialFocusRef={closeRef}>
       <div className="mk-section"><h2 id={titleId}>{existing ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản'}</h2><IconButton type="button" ref={closeRef} aria-label="Đóng" onClick={close}><X size={24} /></IconButton></div>
       <div className="mk-account-form-preview"><span className={'mk-icon ' + draft.tone}><PreviewIcon size={24} /></span><div><b>{draft.label.trim() || 'Tên tài khoản'}</b><small>{accountTypeLabel(draft.type)} · VND</small></div></div>
       <label>Tên tài khoản<Input value={draft.label} onChange={e => patch({ label: e.target.value })} placeholder="Ví dụ: Tiền mặt, ngân hàng..." maxLength={80} required /></label>
@@ -79,7 +85,7 @@ export function AccountForm({ existing, openingLocked, onClose, onSave }: {
       <fieldset className="mk-account-picker"><legend>Màu sắc</legend><div className="mk-account-color-choices">{accountColorChoices.map(choice => <Button type="button" key={choice.tone} title={choice.label} aria-label={choice.label} aria-pressed={draft.tone === choice.tone} className={draft.tone === choice.tone ? 'chosen' : ''} onClick={() => patch({ tone: choice.tone })}><span className={'mk-icon ' + choice.tone}>{draft.tone === choice.tone ? <Check size={20} /> : <span className="mk-account-color-dot" />}</span></Button>)}</div><small>{accountColorChoices.find(c => c.tone === draft.tone)?.label}</small></fieldset>
       <label>Ghi chú (không bắt buộc)<Textarea rows={2} value={draft.note} onChange={e => patch({ note: e.target.value })} maxLength={500} placeholder="Ghi chú về tài khoản" /></label>
       {error && <Alert>{error}</Alert>}
-      <Button variant="primary" type="submit">{existing ? 'Lưu thay đổi' : 'Tạo tài khoản'}</Button>
+      <Button variant="primary" type="submit" loading={pending}>{existing ? 'Lưu thay đổi' : 'Tạo tài khoản'}</Button>
   </DialogSurface>;
 }
 
@@ -91,7 +97,7 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
   original?: { amount: number; note?: string };
   accountLabel: (id?: string) => string;
   onClose: () => void;
-  onSave: (amount: number, note: string) => string | undefined;
+  onSave: (amount: number, note: string) => Promise<string | undefined>;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -101,6 +107,7 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
   const [note, setNote] = useState(original?.note ?? '');
   const [error, setError] = useState('');
   const saving = useRef(false);
+  const [pending,setPending]=useState(false);
   const initial = useRef(JSON.stringify([digits, negative, note]));
   useDraftNavigation(() => ({ dirty: JSON.stringify([digits, negative, note]) !== initial.current, busy: saving.current }));
   const inputValue = digits ? Number(digits) * (negative ? -1 : 1) : NaN;
@@ -113,15 +120,16 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
     if (!allowDiscard(JSON.stringify([digits, negative, note]), initial.current)) return;
     onClose();
   };
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving.current) return;
     if (!canSave) { setError('Nhập số tiền VND hợp lệ và khác 0 hoặc thay đổi ghi chú.'); return; }
-    saving.current = true;
-    const failure = onSave(delta, note.trim());
-    if (failure) { saving.current = false; setError(failure); }
+    saving.current = true;setPending(true);
+    const failure = await onSave(delta, note.trim());
+    saving.current=false;setPending(false);
+    if (failure) setError(failure);
   };
-  return <DialogSurface kind="form" className="mk-adjustment-form" aria-labelledby={titleId} onDismiss={close} onSubmit={submit} initialFocusRef={closeRef}>
+  return <DialogSurface kind="form" className="mk-adjustment-form" aria-labelledby={titleId} onDismiss={close} onSubmit={submit} busy={pending} initialFocusRef={closeRef}>
       <div className="mk-section"><h2 id={titleId}>{original ? 'Chỉnh sửa điều chỉnh' : 'Điều chỉnh số dư'}</h2><IconButton type="button" ref={closeRef} aria-label="Đóng" onClick={close}><X size={24} /></IconButton></div>
       <div className="mk-adjustment-account"><span className={'mk-icon ' + account.tone}><account.Icon size={22} /></span><div><b>{accountLabel(account.value)}</b><small>Số dư hiện tại</small><strong>{money(balance)}</strong></div></div>
       <div className="mk-warning"><Info size={18} /><span>{original ? 'Thay đổi khoản điều chỉnh cũ sẽ tính lại số dư hiện tại, không sửa các giao dịch khác.' : 'Hãy kiểm tra giao dịch bị thiếu hoặc nhập trùng trước khi điều chỉnh số dư.'}</span></div>
@@ -137,22 +145,22 @@ export function AdjustmentForm({ account, balance, original, accountLabel, onClo
       <small>Không tính khoản điều chỉnh vào thu nhập, chi tiêu hoặc ngân sách.</small>
       <label>Lý do (không bắt buộc)<Textarea rows={2} value={note} onChange={e => { setNote(e.target.value); setError(''); }} maxLength={500} placeholder="Ví dụ: Đối chiếu số dư cuối ngày" /></label>
       {error && <Alert>{error}</Alert>}
-      <Button type="submit" variant="primary" disabled={!canSave}>{original ? 'Lưu thay đổi' : 'Xác nhận điều chỉnh'}</Button>
+      <Button type="submit" variant="primary" disabled={!canSave} loading={pending}>{original ? 'Lưu thay đổi' : 'Xác nhận điều chỉnh'}</Button>
   </DialogSurface>;
 }
 
 
-export function AccountActionDialog({ action, account, reason, balance, total, onClose, onConfirm }: {
-  action: AccountAction; account: PrototypeAccount; reason: string; balance: number; total: number; onClose: () => void; onConfirm: () => void;
+export function AccountActionDialog({ action, account, reason, balance, total, onClose, onConfirm, busy=false }: {
+  action: AccountAction; account: PrototypeAccount; reason: string; balance: number; total: number; onClose: () => void; onConfirm: () => void; busy?:boolean;
 }) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const label = action === 'archive' ? 'Lưu trữ' : action === 'restore' ? 'Khôi phục' : 'Xóa';
-  return <DialogSurface className="mk-account-confirm" aria-labelledby={titleId} onDismiss={onClose} initialFocusRef={cancelRef}>
+  return <DialogSurface className="mk-account-confirm" aria-labelledby={titleId} onDismiss={onClose} initialFocusRef={cancelRef} busy={busy}>
       <h2 id={titleId}>{label} tài khoản</h2>
       <b>{account.label}</b>
       {reason ? <p className="mk-warning" role="alert"><Info size={18} />{reason}</p> : <p>{action === 'archive' ? 'Tài khoản sẽ được ẩn khỏi danh sách hoạt động. Lịch sử giao dịch được giữ nguyên và có thể khôi phục bất cứ lúc nào.' : action === 'restore' ? 'Tài khoản sẽ trở lại danh sách hoạt động và có thể dùng cho giao dịch mới.' : 'Tài khoản sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.'}</p>}
       {action === 'delete' && !reason && balance !== 0 && <div className="mk-adjustment-preview"><div><span>Số dư tài khoản</span><b>{money(balance)}</b></div><div><span>Tổng số dư hiện tại</span><b>{money(total)}</b></div><div className="mk-adjustment-result"><span>Tổng số dư sau khi xóa</span><strong>{money(total - balance)}</strong></div></div>}
-      <div className="mk-account-confirm-actions"><Button type="button" ref={cancelRef} onClick={onClose}>{reason ? 'Đã hiểu' : 'Hủy'}</Button>{!reason && <Button type="button" variant={action === 'delete' ? 'danger' : 'primary'} onClick={onConfirm}>{label}</Button>}</div>
+      <div className="mk-account-confirm-actions"><Button type="button" ref={cancelRef} onClick={onClose}>{reason ? 'Đã hiểu' : 'Hủy'}</Button>{!reason && <Button type="button" variant={action === 'delete' ? 'danger' : 'primary'} onClick={onConfirm} loading={busy}>{label}</Button>}</div>
   </DialogSurface>;
 }

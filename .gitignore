@@ -29,3 +29,5 @@ dist-ssr
 # Playwright QA outputs
 playwright-report/
 test-results/
+
+/dist-real/

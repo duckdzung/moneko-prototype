@@ -47,7 +47,7 @@ export const PrototypeApp = () => {
   const pathname = normalizePath(location.pathname);
   const view = viewForPath(pathname);
   const previousPath = useRef(pathname);
-  const {snapshot,execute,accounts,rows,rules}=useLedgerSession();
+  const {snapshot,execute,accounts,rows,rules,mock,busy,writeBlocked,reconciled,notice,reconcile,resumeAfterReview,syncRecurring,isBusy}=useLedgerSession();
   const {categories,businessDay,recurringErrors,balances}=snapshot;
   const categoryDirectory = getCategoryDirectory(categories);
   const { expenses, incomes, allHistoryCats } = categoryDirectory;
@@ -86,8 +86,8 @@ export const PrototypeApp = () => {
   const [note, setNote] = useState('');
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
   const categoryRefs = categoryReferences(rows, rules);
-  const changeCategory = (change: CategoryChange) => {
-    const result=execute({type:'category.change',change});
+  const changeCategory = async (change: CategoryChange) => {
+    const result=await execute({type:'category.change',change});
     return result.ok?'':result.error.message;
   };
   const currentMonth = businessDay.slice(0, 7);
@@ -104,10 +104,10 @@ export const PrototypeApp = () => {
   const isActiveAccount = (id?: string) => accountIsActive(accounts, id);
   const rowAccountsActive = (r: HistoryRow) => transactionAccountsActive(r, accounts);
   const actionReason = (action: AccountAction, a: PrototypeAccount) => accountActionReason(action, a.value, balances[a.value] ?? 0, rows, rules);
-  const confirmAccountAction = () => {
-    if (!accountAction || !selectedAccount || actionReason(accountAction, selectedAccount)) return;
+  const confirmAccountAction = async () => {
+    if (isBusy() || !accountAction || !selectedAccount || actionReason(accountAction, selectedAccount)) return;
     const id = selectedAccount.value;
-    const result=execute({type:'account.action',id,action:accountAction});
+    const result=await execute({type:'account.action',id,action:accountAction});
     if(!result.ok){setMessage(result.error.message);return;}
     if (accountAction === 'delete') {
       setSelectedAccountId(null);
@@ -126,26 +126,26 @@ export const PrototypeApp = () => {
     setDetail(null);
     setAdjustment({ accountId: id, original });
   };
-  const saveAdjustment = (delta: number, reason: string) => {
+  const saveAdjustment = async (delta: number, reason: string) => {
     if (!adjustment || !adjustmentAccount || adjustmentAccount.archived || !Number.isSafeInteger(delta) || delta === 0) return 'Khoản điều chỉnh hoặc tài khoản không hợp lệ.';
     const original = adjustment.original;
-    const result=execute({type:'adjustment.save',id:original?.id??newTransactionId(),originalId:original?.id,account:adjustmentAccount.value,delta,note:reason});
+    const result=await execute({type:'adjustment.save',id:original?.id??newTransactionId(),originalId:original?.id,account:adjustmentAccount.value,delta,note:reason});
     if(!result.ok)return result.error.message;
     setAdjustment(null);
     setMessage(original ? 'Đã cập nhật điều chỉnh số dư' : 'Đã điều chỉnh số dư');
   };
   const openAddAccount = () => { setSelectedAccountId(null); setMessage(''); setAccountForm('create'); };
-  const saveAccount = (input: AccountInput) => {
+  const saveAccount = async (input: AccountInput) => {
     if (accountForm === 'edit' && selectedAccount && !selectedAccount.archived) {
       const id=selectedAccount.value;
       const draft=accountDraft(input);
       // Keep the existing locked opening balance contract.
       if(hasAccountTransactions(rows,id))draft.openingBalance=selectedAccount.openingBalance;
-      const result=execute({type:'account.save',id,draft});
+      const result=await execute({type:'account.save',id,draft});
       if(!result.ok)return result.error.message;
       setMessage('Đã cập nhật tài khoản mẫu');
     } else if (accountForm === 'create') {
-      const result=execute({type:'account.save',draft:accountDraft(input)});
+      const result=await execute({type:'account.save',draft:accountDraft(input)});
       if(!result.ok)return result.error.message;
       setSelectedAccountId(result.accountId??null);
       setMessage('Đã tạo tài khoản mẫu');
@@ -186,7 +186,7 @@ export const PrototypeApp = () => {
   const available = availableBeforeEdit(balances[account] ?? 0,account,editing);
   const insufficient = outgoing > 0 && outgoing > available;
   const fingerprint = () => JSON.stringify([kind, amount, account, category, target, date, note, fee, feeCategory]);
-  useDraftNavigation(() => ({ dirty: dialog && fingerprint() !== formBaseline.current, busy: savingRef.current }));
+  useDraftNavigation(() => ({ dirty: dialog && fingerprint() !== formBaseline.current, busy: savingRef.current || isBusy() }));
   const populate = (r: HistoryRow, mode: 'edit' | 'duplicate') => {
     if(mode==='edit'&&!rowAccountsActive(r)||rowKind(r)==='adjustment')return;
     const k=rowKind(r),copy=duplicateSelection(r,accounts,categories);
@@ -214,21 +214,21 @@ export const PrototypeApp = () => {
     setDetail(null);
     setDialog(true);
   };
-  const syncRecurring=useCallback(()=>{execute({type:'recurring.sync'});},[execute]);
   useEffect(()=>{
-    syncRecurring();
-    const timer=window.setInterval(syncRecurring,30000);
-    const foreground=()=>{if(document.visibilityState==='visible')syncRecurring();};
-    window.addEventListener('focus',syncRecurring);document.addEventListener('visibilitychange',foreground);
-    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',syncRecurring);document.removeEventListener('visibilitychange',foreground);};
-  },[syncRecurring]);
-  const ruleAction=(action:RecurringAction)=>{
-    const result=execute({type:'rule.action',action:ruleCommand(action)});
+    if(!mock)return;
+    const sync=()=>{void syncRecurring();};
+    const timer=window.setInterval(sync,30000);
+    const foreground=()=>{if(document.visibilityState==='visible')sync();};
+    window.addEventListener('focus',sync);document.addEventListener('visibilitychange',foreground);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',foreground);};
+  },[syncRecurring,mock]);
+  const ruleAction=async (action:RecurringAction)=>{
+    const result=await execute({type:'rule.action',action:ruleCommand(action)});
     return result.ok?'':result.error.message;
   };
-  const removeDetail = () => {
-    if (!detail || !rowAccountsActive(detail)) return;
-    const result=execute({type:'transaction.delete',id:detail.id});
+  const removeDetail = async () => {
+    if (isBusy() || !detail || !rowAccountsActive(detail)) return;
+    const result=await execute({type:'transaction.delete',id:detail.id});
     if(!result.ok){setMessage(result.error.message);return;}
     setConfirmDelete(false);
     setDetail(null);
@@ -281,16 +281,16 @@ export const PrototypeApp = () => {
     if (!allowDiscard(fingerprint(), formBaseline.current)) return;
     setDialog(false);
   };
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingRef.current) return;
     const reason=validateTransaction({kind,amount,account,target,category,date,fee,feeCategory},accounts,categories,editing??undefined);
     if(reason){setError(reason);return;}
     const n=Number(amount),charge=kind==='transfer'?Number(fee||0):0;
-    const result=execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft:{kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note}});
-    if(!result.ok){setError(result.error.message);return;}
     savingRef.current = true;
     setSaving(true);
+    const result=await execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft:{kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note}});
+    if(!result.ok){savingRef.current=false;setSaving(false);setError(result.error.message);return;}
     if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && feeReplacement) setFeePreference(feeCategory);
     lastManualAccount.current=account;
     if(kind!=='transfer'&&formMode!=='edit')setRecent(old=>({...old,[kind]:recentCategoryIds(old[kind]??[],category)}));
@@ -313,24 +313,26 @@ export const PrototypeApp = () => {
   };
 
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} overlays={<>
-{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => setAccountForm(null)} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} onClose={() => setAccountAction(null)} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
+{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} busy={busy} onClose={() => {if(!isBusy())setAccountAction(null);}} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <div className="mk-overlay mk-detail-overlay" onClick={() => {
+      if(isBusy())return;
       setConfirmDelete(false);
       setDetail(null);
     }}><section className="mk-detail-panel" role="dialog" aria-modal="true" aria-label="Chi tiết giao dịch" onClick={e => e.stopPropagation()} onKeyDown={e => {
         trapDialogTab(e);
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !isBusy()) {
           if (confirmDelete) setConfirmDelete(false);else setDetail(null);
         }
       }}><div className="mk-section"><h2>Chi tiết giao dịch</h2><button ref={detailClose} aria-label="Đóng chi tiết" onClick={() => {
+            if(isBusy())return;
             setConfirmDelete(false);
             setDetail(null);
-          }}><X size={24} /></button></div><div className="mk-detail-hero"><span className={'mk-icon ' + (allHistoryCats.find(c => c.id === detail.categoryId)?.tone ?? 'oat')}><DetailIcon size={28} /></span><span>{historyTypes.find(t => t.id === rowKind(detail))?.label}</span><strong className={rowKind(detail) === 'expense' ? 'redText' : rowKind(detail) === 'income' ? 'greenText' : ''}>{rowKind(detail) === 'expense' ? '−' : rowKind(detail) === 'income' ? '+' : rowKind(detail) === 'adjustment' ? detail.amount < 0 ? '−' : '+' : ''}{money(Math.abs(detail.amount))}</strong></div><dl className="mk-detail-fields">{rowKind(detail) === 'transfer' ? <><dt>Tài khoản nguồn</dt><dd>{accountLabel(detail.source)}</dd><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí chuyển tiền</dt><dd>{money(detail.fee ?? 0)}</dd>{!!detail.fee && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.path ?? '—'}{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{rowKind(detail) !== 'adjustment' && <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.categoryId)?.path ?? detail.name}{allHistoryCats.find(c => c.id === detail.categoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</>}<dt>Ngày giao dịch</dt><dd>{detail.date}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl>{!rowAccountsActive(detail) ? <><p className="mk-warning"><Archive size={18} />Giao dịch chỉ đọc. Khôi phục tất cả tài khoản liên quan trước khi chỉnh sửa hoặc xóa.</p>{rowKind(detail)!=='adjustment'&&<div className="mk-detail-actions"><button disabled={!accountOptions.length||rowKind(detail)==='transfer'&&accountOptions.length<2} onClick={()=>populate(detail,'duplicate')}><Copy size={18}/>Sao chép</button><small>Chọn lại tài khoản đang hoạt động trong bản sao.</small></div>}</> : confirmDelete ? <div className="mk-delete-confirm" role="alert"><h3>Xóa giao dịch này?</h3><p>{rowKind(detail) === 'adjustment' ? 'Khoản chênh lệch sẽ được hoàn tác khỏi số dư. Không ảnh hưởng thu chi hoặc ngân sách. Không thể hoàn tác thao tác xóa.' : 'Số dư và tổng thu chi sẽ được tính lại. Không thể hoàn tác.'}</p><div className="mk-detail-actions"><button onClick={() => setConfirmDelete(false)}>Hủy</button><Button variant="danger" onClick={removeDetail}>Xác nhận xóa</Button></div></div> : <div className="mk-detail-actions"><Button variant="primary" onClick={() => rowKind(detail) === 'adjustment' ? openAdjustment(detail.account, detail) : populate(detail, 'edit')}><Pencil size={18} /> Chỉnh sửa</Button>{rowKind(detail) !== 'adjustment' && <button onClick={() => populate(detail, 'duplicate')}><Copy size={18} /> Sao chép</button>}<button className="mk-detail-delete" onClick={() => setConfirmDelete(true)}><Trash2 size={18} /> Xóa giao dịch</button></div>}</section></div>}{dialog && <DialogSurface kind="form" aria-labelledby="mk-title" onDismiss={close} onSubmit={save} manageFocus={false}><div className="mk-section"><h2 id="mk-title">{formMode === "edit" ? "Chỉnh sửa giao dịch" : formMode === "duplicate" ? "Sao chép giao dịch" : "Thêm giao dịch"}</h2><button ref={transactionClose} type="button" aria-label="Đóng" onClick={close}><X /></button></div><TransactionTypeSelector value={kind} transferDisabled={accountOptions.length < 2} allowed={formMode === 'edit' ? rowKind(editing!) === 'transfer' ? ['transfer'] : ['expense', 'income'] : undefined} onChange={v => {setKind(v);setCategory('');setError('');}} />{accountOptions.length < 2 && <small>Chuyển khoản cần ít nhất 2 tài khoản hoạt động.</small>}<label className="mk-amount-box">Số tiền<div className={'mk-amount-field ' + (kind === 'expense' ? 'redText' : kind === 'income' ? 'greenText' : '')}><AmountInput ref={amountRef} aria-label="Số tiền" digits={amount} onDigitsChange={digits => {
+          }}><X size={24} /></button></div><div className="mk-detail-hero"><span className={'mk-icon ' + (allHistoryCats.find(c => c.id === detail.categoryId)?.tone ?? 'oat')}><DetailIcon size={28} /></span><span>{historyTypes.find(t => t.id === rowKind(detail))?.label}</span><strong className={rowKind(detail) === 'expense' ? 'redText' : rowKind(detail) === 'income' ? 'greenText' : ''}>{rowKind(detail) === 'expense' ? '−' : rowKind(detail) === 'income' ? '+' : rowKind(detail) === 'adjustment' ? detail.amount < 0 ? '−' : '+' : ''}{money(Math.abs(detail.amount))}</strong></div><dl className="mk-detail-fields">{rowKind(detail) === 'transfer' ? <><dt>Tài khoản nguồn</dt><dd>{accountLabel(detail.source)}</dd><dt>Tài khoản đích</dt><dd>{accountLabel(detail.target)}</dd><dt>Phí chuyển tiền</dt><dd>{money(detail.fee ?? 0)}</dd>{!!detail.fee && <><dt>Danh mục phí</dt><dd>{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.path ?? '—'}{allHistoryCats.find(c => c.id === detail.feeCategoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</> : <><dt>Tài khoản</dt><dd>{accountLabel(detail.account)}</dd>{rowKind(detail) !== 'adjustment' && <><dt>Danh mục</dt><dd>{allHistoryCats.find(c => c.id === detail.categoryId)?.path ?? detail.name}{allHistoryCats.find(c => c.id === detail.categoryId)?.archived ? ' · Đã lưu trữ' : ''}</dd></>}</>}<dt>Ngày giao dịch</dt><dd>{detail.date}</dd><dt>Ghi chú</dt><dd>{detail.note || '—'}</dd></dl>{!rowAccountsActive(detail) ? <><p className="mk-warning"><Archive size={18} />Giao dịch chỉ đọc. Khôi phục tất cả tài khoản liên quan trước khi chỉnh sửa hoặc xóa.</p>{rowKind(detail)!=='adjustment'&&<div className="mk-detail-actions"><button disabled={!accountOptions.length||rowKind(detail)==='transfer'&&accountOptions.length<2} onClick={()=>populate(detail,'duplicate')}><Copy size={18}/>Sao chép</button><small>Chọn lại tài khoản đang hoạt động trong bản sao.</small></div>}</> : confirmDelete ? <div className="mk-delete-confirm" role="alert"><h3>Xóa giao dịch này?</h3><p>{rowKind(detail) === 'adjustment' ? 'Khoản chênh lệch sẽ được hoàn tác khỏi số dư. Không ảnh hưởng thu chi hoặc ngân sách. Không thể hoàn tác thao tác xóa.' : 'Số dư và tổng thu chi sẽ được tính lại. Không thể hoàn tác.'}</p><div className="mk-detail-actions"><button onClick={() => setConfirmDelete(false)}>Hủy</button><Button variant="danger" loading={busy} onClick={removeDetail}>Xác nhận xóa</Button></div></div> : <div className="mk-detail-actions"><Button variant="primary" onClick={() => rowKind(detail) === 'adjustment' ? openAdjustment(detail.account, detail) : populate(detail, 'edit')}><Pencil size={18} /> Chỉnh sửa</Button>{rowKind(detail) !== 'adjustment' && <button onClick={() => populate(detail, 'duplicate')}><Copy size={18} /> Sao chép</button>}<button className="mk-detail-delete" onClick={() => setConfirmDelete(true)}><Trash2 size={18} /> Xóa giao dịch</button></div>}</section></div>}{dialog && <DialogSurface kind="form" aria-labelledby="mk-title" onDismiss={close} onSubmit={save} manageFocus={false} busy={saving}><div className="mk-section"><h2 id="mk-title">{formMode === "edit" ? "Chỉnh sửa giao dịch" : formMode === "duplicate" ? "Sao chép giao dịch" : "Thêm giao dịch"}</h2><button ref={transactionClose} type="button" aria-label="Đóng" onClick={close}><X /></button></div><TransactionTypeSelector value={kind} transferDisabled={accountOptions.length < 2} allowed={formMode === 'edit' ? rowKind(editing!) === 'transfer' ? ['transfer'] : ['expense', 'income'] : undefined} onChange={v => {setKind(v);setCategory('');setError('');}} />{accountOptions.length < 2 && <small>Chuyển khoản cần ít nhất 2 tài khoản hoạt động.</small>}<label className="mk-amount-box">Số tiền<div className={'mk-amount-field ' + (kind === 'expense' ? 'redText' : kind === 'income' ? 'greenText' : '')}><AmountInput ref={amountRef} aria-label="Số tiền" digits={amount} onDigitsChange={digits => {
               setAmount(digits);
               setError('');
             }} onFocus={e => e.target.select()} placeholder="0" maxLength={21} /><span>₫</span></div>{error && (!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) && <small className="redText">Nhập số tiền nguyên lớn hơn 0.</small>}</label><AccountSelector label={kind === 'transfer' ? 'Tài khoản nguồn' : 'Tài khoản'} value={account} options={accountOptions} onChange={v => {
           setAccount(v);
           if (v === target) setTarget(formMode==='duplicate'?'':(accountOptions.find(o=>o.value!==v)?.value??''));
         }} />{kind === 'transfer' ? <><AccountSelector label="Tài khoản đích" value={target} options={accountOptions.filter(o => o.value !== account)} onChange={setTarget} /><label>Phí chuyển tiền (không bắt buộc)<AmountInput placeholder="0 ₫" digits={fee} onDigitsChange={setFee} /></label>{Number(fee) > 0 && <div className="mk-fee-info">{feeItem && !feeReplacement ? <span>Danh mục phí: {feeItem.path}{feeItem.archived ? ' · Đã lưu trữ' : ''}</span> : <CategorySelector label="Danh mục phí" retainedId={formMode === 'edit' ? editing?.feeCategoryId : undefined} value={feeCategory} groups={expenses} onChange={setFeeCategory} />}<b>Tổng tiền trừ nguồn: {money(Number(amount || 0) + Number(fee))}</b></div>}</> : <><CategorySelector retainedId={formMode === 'edit' && editing && rowKind(editing) === kind ? editing.categoryId : undefined} key={kind} value={category} groups={kind === 'income' ? incomes : expenses} onChange={setCategory} />{formMode==='create'&&suggestions.length > 0 && <div className="mk-recent"><div className="mk-recent-label">Sử dụng gần đây</div><div className="mk-recent-grid">{suggestions.map(o => <button key={o.id} type="button" aria-pressed={category === o.id} className={'mk-recent-item ' + (category === o.id ? 'chosen' : '')} onClick={() => setCategory(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><b>{o.value}</b>{o.path !== o.value && <small>{o.path.split(' / ')[0]}</small>}{category === o.id && <Check size={14} className="mk-recent-check" />}</button>)}</div></div>}</>}{insufficient && <div className="mk-warning" role="status"><Info size={18} /><span>Số dư hiện tại {money(available)}. Giao dịch có thể làm số dư âm, bạn vẫn có thể lưu.</span></div>}<label>Ngày giao dịch<DateInput value={date} onChange={e => setDate(e.target.value)} /></label><div className="mk-quick-date">{[[0, 'Hôm nay'], [-1, 'Hôm qua']].map(([d, l]) => <button type="button" key={l} className={date === localDate(Number(d)) ? 'chosen' : ''} onClick={() => setDate(localDate(Number(d)))}>{l}</button>)}</div><label>Ghi chú (không bắt buộc)<Textarea value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>{error && <Alert>{error}</Alert>}<Button variant="primary" type="submit" loading={saving}>{saving ? "Đang lưu…" : "Lưu giao dịch"}</Button></DialogSurface>}</>}>
-{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" onClick={syncRecurring}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}<Outlet context={screens} />
+{notice&&<div className="mk-message" role="alert"><div>{notice}{writeBlocked&&<><Button loading={busy} onClick={()=>void reconcile()}>Đối chiếu dữ liệu</Button>{reconciled&&<Button disabled={busy} onClick={()=>{if(window.confirm('Đã kiểm tra dữ liệu. Thao tác trước có thể đã được ghi; không gửi lại nếu chưa chắc chắn.'))resumeAfterReview();}}>Đã kiểm tra, mở lại thao tác ghi</Button>}</>}</div></div>}{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" disabled={busy||writeBlocked||!mock} onClick={()=>void syncRecurring()}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}<Outlet context={screens} />
 </AppShell></AccountDirectory.Provider></CategoryDirectory.Provider>;
 };

@@ -28,6 +28,13 @@ jobs:
         run: yarn test
       - name: Build
         run: yarn build
+      - name: Verify default build excludes mock runtime
+        run: |
+          test ! -e dist/mockServiceWorker.js
+          if grep -rEl 'MOCK_ACTIVATE|INTEGRITY_CHECK_REQUEST' dist/assets; then exit 1; fi
+          mv dist dist-real
+      - name: Build explicit prototype preview
+        run: yarn build:mock
       - name: Lint
         run: yarn lint
       - name: CSS policy and formatting
