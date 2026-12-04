@@ -321,3 +321,38 @@ test('AC-12: deleted default fee replacement saved via recurring is reused by ma
   await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
   await closeDirty(page);
 });
+
+test('AC-12: historical archived fee can be retained or changed without duplicating expense',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
+  await openCategories(page);
+  await quick(page);
+  await dialog(page).getByRole('button',{name:'Chuyển khoản',exact:true}).click();
+  await dialog(page).getByLabel('Số tiền',{exact:true}).fill('100000');
+  await dialog(page).getByLabel('Phí chuyển tiền (không bắt buộc)').fill('1000');
+  await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expand(page,'Chi tiêu khác');
+  await confirmAction(page,'Phí tài chính','Lưu trữ');
+  await nav(page,'Tổng quan');
+  const row=page.getByRole('button',{name:/Xem chi tiết Chuyển khoản /});
+  await row.click();
+  await expect(dialog(page).getByText('Chi tiêu khác / Phí tài chính · Đã lưu trữ',{exact:true})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+  await expect(dialog(page).getByRole('button',{name:/Danh mục phí Chi tiêu khác \/ Phí tài chính Đã lưu trữ/})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await row.click();
+  await dialog(page).getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+  await chooseCategory(page,'Khác','Danh mục phí');
+  await dialog(page).getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('.mk-metric strong').nth(1)).toHaveText((601000).toLocaleString('vi-VN')+' ₫');
+  await row.click();
+  await expect(dialog(page).getByText('Chi tiêu khác / Khác',{exact:true})).toBeVisible();
+  await dialog(page).getByRole('button',{name:'Đóng chi tiết'}).click();
+  await quick(page);
+  await dialog(page).getByRole('button',{name:'Chuyển khoản',exact:true}).click();
+  await dialog(page).getByLabel('Phí chuyển tiền (không bắt buộc)').fill('100');
+  await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
+  await closeDirty(page);
+});
