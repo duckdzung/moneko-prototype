@@ -7,5 +7,5 @@ export function useLedgerSession(){
   const state=useSyncExternalStore(session.subscribe,session.getState,session.getState);
   const presentation=useMemo(()=>presentLedger(state.snapshot),[state.snapshot]);
   return {...state,...presentation,execute:session.execute,syncRecurring:session.syncRecurring,
-    reconcile:session.reconcile,resumeAfterReview:session.resumeAfterReview,isBusy:()=>session.getState().busy,mock};
+    reconcile:session.reconcile,resumeAfterReview:session.resumeAfterReview,isBusy:session.isBusy,mock};
 }

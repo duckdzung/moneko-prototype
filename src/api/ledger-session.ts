@@ -83,6 +83,7 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
   }
   return {
     getState:()=>state,
+    isBusy:()=>state.busy,
     subscribe(listener:()=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},
     execute,
     syncRecurring:()=>state.busy||state.writeBlocked?Promise.resolve(undefined):execute({type:'recurring.sync'}),
