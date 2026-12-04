@@ -5,11 +5,11 @@ import type { CategoryRecord, CategoryType } from './category-utils';
 
 export type CategoryItem = { id: string; value: string; Icon: typeof Wallet; tone: string; archived?: boolean; type: CategoryType };
 export type CategoryNode = CategoryItem & { children?: CategoryItem[] };
-const icons: Record<string, typeof Wallet> = { Utensils, Coffee, Cookie, House, Zap, Wifi, Car, Fuel, ParkingSquare, ShoppingBag, Shirt, Package, Laptop, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, Gift, PawPrint, Wallet, CreditCard, Briefcase, TrendingUp, Coins, Banknote };
+export const categoryIcons: Record<string, typeof Wallet> = { Utensils, Coffee, Cookie, House, Zap, Wifi, Car, Fuel, ParkingSquare, ShoppingBag, Shirt, Package, Laptop, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, Gift, PawPrint, Wallet, CreditCard, Briefcase, TrendingUp, Coins, Banknote };
 
 export function getCategoryDirectory(categories: CategoryRecord[]) {
   const item = (c: CategoryRecord): CategoryItem => ({
-    id: c.id, value: c.value, Icon: icons[c.icon] ?? Wallet, tone: c.tone, type: c.type,
+    id: c.id, value: c.value, Icon: categoryIcons[c.icon] ?? Wallet, tone: c.tone, type: c.type,
     archived: !isCategoryActive(categories, c.id)
   });
   const tree = (type: CategoryType): CategoryNode[] => siblings(categories, type, null).map(parent => ({
