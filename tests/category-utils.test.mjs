@@ -75,3 +75,90 @@ test('AC-12: fee resolution requires active expense; never silently substitutes'
   assert.equal(resolveFeeCategory(c, 'i011'), undefined);
   assert.equal(resolveFeeCategory(c, 'e011'), 'e011');
 });
+
+import { applyCategoryChange, categoryReferences, categoryHasReferences, categoryArchiveBlockers, canUseCategory } from '../.test-build/categories/category-utils.js';
+
+const apply = (categories, change, refs = []) => {
+  const result = applyCategoryChange(categories,change,refs);
+  assert.equal(result.error,'');
+  return result.categories;
+};
+const rejected = (categories,change,refs=[]) => {
+  const result=applyCategoryChange(categories,change,refs);
+  assert.notEqual(result.error,'');
+  assert.equal(result.categories,categories);
+};
+const get = (categories,id) => categories.find(c=>c.id===id);
+test('create and edit persist stable ID, trim names, assign sibling order and reject duplicates',()=>{
+  const seed=initialCategories();
+  const record={...get(seed,'e011'),id:'qa',value:'  QA  '};
+  const created=apply(seed,{action:'save',record});
+  assert.equal(get(created,'qa').value,'QA');
+  assert.equal(get(created,'qa').order,3);
+  rejected(created,{action:'save',record:{...record,id:'another',value:'qa'}});
+  const edited=apply(created,{action:'save',record:{...get(created,'qa'),value:'New QA',icon:'Coffee',tone:'blue'}});
+  assert.equal(get(edited,'qa').value,'New QA');
+  assert.equal(get(edited,'qa').icon,'Coffee');
+  assert.equal(get(edited,'qa').tone,'blue');
+});
+test('type change preserves group IDs and rejects transaction, recurring and budget references',()=>{
+  const c=initialCategories(),record={...get(c,'e01'),type:'income'};
+  const refs=categoryReferences([{kind:'expense',categoryId:'e011'}],[]);
+  assert.ok(categoryHasReferences(c,'e01',refs));
+  rejected(c,{action:'save',record},refs);
+  rejected(c,{action:'save',record:{...get(c,'e011'),type:'income'}});
+  const moved=apply(c,{action:'save',record});
+  assert.ok(moved.filter(x=>x.id==='e01'||x.parentId==='e01').every(x=>x.type==='income'));
+  assert.equal(moved.length,c.length);
+  rejected(c,{action:'save',record},categoryReferences([],[],[{name:'QA',active:false,allCategories:false,categoryIds:['e011']}]));
+});
+test('move same type only, collision guard includes archive and historical match follows current hierarchy',()=>{
+  const c=initialCategories();
+  rejected(c,{action:'move',id:'e011',parentId:'i01'});
+  rejected(c,{action:'move',id:'e011',parentId:'e021'});
+  const duplicate=apply(c,{action:'save',record:{...get(c,'e011'),id:'qa',parentId:'e02'}});
+  rejected(duplicate,{action:'move',id:'e011',parentId:'e02'});
+  const moved=apply(c,{action:'move',id:'e011',parentId:'e02'});
+  assert.equal(get(moved,'e011').parentId,'e02');
+  assert.ok(categoryMatches(moved,'e011','e02'));
+  assert.equal(categoryMatches(moved,'e011','e01'),false);
+});
+test('reorder only active siblings and preserves archived positions',()=>{
+  const c=apply(initialCategories(),{action:'archive',id:'e012'});
+  const next=apply(c,{action:'reorder',id:'e013',targetId:'e011'});
+  assert.deepEqual(siblings(next,'expense','e01').map(x=>x.id),['e013','e012','e011']);
+  rejected(next,{action:'reorder',id:'e011',targetId:'e021'});
+  rejected(next,{action:'reorder',id:'e011',targetId:'e012'});
+});
+test('archive blocks active recurring and scoped budgets; all-categories budget exempt',()=>{
+  const c=initialCategories();
+  const rules=[{id:'rule',kind:'transfer',category:'',feeCategory:'e101',fee:'100',status:'active',note:'QA transfer'}];
+  const refs=categoryReferences([],rules,[{name:'All',active:true,allCategories:true,categoryIds:[]},{name:'Food',active:true,allCategories:false,categoryIds:['e011']}]);
+  assert.deepEqual(categoryArchiveBlockers(c,'e10',refs),['Định kỳ: QA transfer']);
+  rejected(c,{action:'archive',id:'e10'},refs);
+  rejected(c,{action:'archive',id:'e01'},refs);
+  const paused=categoryReferences([],rules.map(r=>({...r,status:'paused'})),[{name:'All',active:true,allCategories:true,categoryIds:[]}]);
+  const archived=apply(c,{action:'archive',id:'e10'},paused);
+  assert.equal(isCategoryActive(archived,'e101'),false);
+  rejected(archived,{action:'delete',id:'e101'},paused);
+});
+test('archive/restore preserves separately archived child; parent required; reference guard prevents delete',()=>{
+  let c=apply(initialCategories(),{action:'archive',id:'e013'});
+  c=apply(c,{action:'archive',id:'e01'});
+  rejected(c,{action:'restore',id:'e011'});
+  c=apply(c,{action:'restore',id:'e01'});
+  assert.equal(isCategoryActive(c,'e013'),false);
+  assert.ok(isCategoryActive(c,'e011'));
+  rejected(c,{action:'delete',id:'e01'});
+  rejected(c,{action:'delete',id:'e011'},categoryReferences([{kind:'expense',categoryId:'e011'}],[]));
+  const removed=apply(c,{action:'delete',id:'e013'});
+  assert.equal(get(removed,'e013'),undefined);
+});
+test('archived original may be retained only for edit; duplicate/new/recurring reject; fee never auto substitutes',()=>{
+  const c=apply(initialCategories(),{action:'archive',id:'e10'});
+  assert.equal(canUseCategory(c,'e101','expense'),false);
+  assert.equal(canUseCategory(c,'e101','expense','e101'),true);
+  assert.equal(canUseCategory(c,'e101','income','e101'),false);
+  assert.equal(resolveFeeCategory(c,'e101'),undefined);
+  assert.equal(resolveFeeCategory(c,'e011'),'e011');
+});
