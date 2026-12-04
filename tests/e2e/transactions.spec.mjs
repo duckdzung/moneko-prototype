@@ -200,3 +200,20 @@ test('DUC-12: modal keyboard trap, dirty confirmation and double submit guard',a
   await expect(form).toHaveCount(0);
   await nav(page,'Giao dịch');await search(page,'QA submit');await expect(rows(page)).toHaveCount(1);
 });
+
+test('DUC-7 AC-06/08/09: past transaction counted in its own month; date range validation and sorted history',async({page})=>{
+  await quick(page);await fill(page,{amount:17000,date:'2026-11-28',note:'QA past'});
+  await save(page);await expect(page.locator('.mk-balance strong')).toHaveText(vnd(43483000));
+  await expect(page.locator('.mk-metric strong').nth(1)).toHaveText(vnd(600000));
+  await nav(page,'Giao dịch');await search(page,'QA past');await expect(rows(page)).toHaveCount(0);
+  await page.getByRole('button',{name:'Tháng trước',exact:true}).click();
+  await expect(rows(page)).toHaveCount(1);await total(page,0,17000);
+  await search(page,'');await page.getByRole('button',{name:/^Bộ lọc/}).click();
+  await dialog(page).getByRole('button',{name:'Khoảng ngày tùy chỉnh',exact:true}).click();
+  await dialog(page).getByLabel('Từ ngày').fill('2026-12-05');await dialog(page).getByLabel('Đến ngày').fill('2026-11-01');
+  await expect(dialog(page).getByRole('button',{name:'Áp dụng',exact:true})).toBeDisabled();
+  await dialog(page).getByLabel('Từ ngày').fill('2026-11-01');await dialog(page).getByLabel('Đến ngày').fill('2026-12-31');
+  await dialog(page).getByRole('button',{name:'Áp dụng',exact:true}).click();
+  await expect(rows(page)).toHaveCount(6);await total(page,20000000,617000);
+  await expect(page.locator('.mk-history-day h2')).toHaveText(['Hôm nay, 04/12/2026','Hôm qua, 03/12/2026','02/12/2026','01/12/2026','28/11/2026']);
+});
