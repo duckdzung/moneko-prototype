@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { businessDate, validDate, sortTransactions, upsertTransaction, deleteTransaction, validateTransaction, validateLedgerUpdate, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../.test-build/components/transactions/transaction-utils.js';
-import { initialCategories } from '../.test-build/components/categories/category-utils.js';
+import { initialCategories } from '../.test-build/mocks/category-fixtures.js';
 import { calculateBalances, summarizeRows } from '../.test-build/components/accounts/account-utils.js';
 
 const cats=initialCategories();

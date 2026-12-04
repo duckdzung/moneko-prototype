@@ -1,5 +1,6 @@
 import type { AccountDto, TransactionDto } from '../api/contracts.js';
-import { initialCategories, DEFAULT_FEE_CATEGORY_ID } from '../components/categories/category-utils.js';
+import { DEFAULT_FEE_CATEGORY_ID } from '../components/categories/category-utils.js';
+import { initialCategories } from './category-fixtures.js';
 import type { Rule } from '../components/recurring/recurring-utils.js';
 const seedAccounts: AccountDto[] = [{
   id: 'cash-1',

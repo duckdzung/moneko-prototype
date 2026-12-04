@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialCategories, siblings, isCategoryActive, normalizeCategoryName, validateCategoryPlacement, categoryMatches, compatibleCategory, resolveFeeCategory, DEFAULT_FEE_CATEGORY_ID } from '../.test-build/components/categories/category-utils.js';
+import { initialCategories } from '../.test-build/mocks/category-fixtures.js';
+import { siblings, isCategoryActive, normalizeCategoryName, validateCategoryPlacement, categoryMatches, compatibleCategory, resolveFeeCategory, DEFAULT_FEE_CATEGORY_ID } from '../.test-build/components/categories/category-utils.js';
 
 test('DUC-6 AC-01: 48 unique stable seed IDs, 4 income and 10 expense roots', () => {
   const c = initialCategories();

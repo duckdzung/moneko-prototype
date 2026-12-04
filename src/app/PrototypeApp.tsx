@@ -8,26 +8,27 @@ import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { Button, Textarea, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';
 import { trapDialogTab } from '@/shared/ui/modal-focus';
-import { ArrowLeftRight, Wallet, X, Info, Check, SlidersHorizontal, Pencil, Copy, Trash2, Archive } from 'lucide-react';
+import { Wallet, X, Info, Check, Pencil, Copy, Trash2, Archive } from 'lucide-react';
 import { SettingsEntry, CategoryManagement } from '@/components/categories/CategoryManagement';
 import { AccountForm, AdjustmentForm, AccountActionDialog } from '@/components/accounts/AccountForms';
 import type { PrototypeAccount, AccountInput } from '@/components/accounts/AccountForms';
-import { getAccountDirectory, rowKind, calculateBalances, precisionError, safeLedger, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
+import { getAccountDirectory, rowKind, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
 import type { AccountAction } from '@/components/accounts/account-utils';
-import { initialCategories, DEFAULT_FEE_CATEGORY_ID, applyCategoryChange, categoryReferences, canUseCategory, resolveFeeCategory } from '@/components/categories/category-utils';
+import { DEFAULT_FEE_CATEGORY_ID, categoryReferences, canUseCategory, resolveFeeCategory } from '@/components/categories/category-utils';
 import type { CategoryChange } from '@/components/categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '@/components/categories/category-directory';
 import { AccountSelector, CategorySelector, flattenCategories } from '@/shared/business/Selectors';
 import { AmountInput } from '@/shared/business/AmountInput';
 import { DateInput } from '@/shared/business/DateInput';
 import { TransactionTypeSelector } from '@/shared/business/TransactionTypeSelector';
-import { money, prettyDate } from '@/shared/business/money';
+import { money } from '@/shared/business/money';
 import { allowDiscard } from '@/shared/business/discard';
-import { businessDate as localDate, isoDate, validateTransaction, validateLedgerUpdate, deleteTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit } from '@/components/transactions/transaction-utils';
-import { applyRecurringAction, processRecurring } from '@/components/recurring/recurring-utils';
-import type { RecurringAction, RecurringLedger, RecurringContext } from '@/components/recurring/recurring-utils';
-import { initial, mockRules } from '@/app/prototype-seed';
-import { initialAccounts, AccountDirectory } from '@/components/accounts/account-directory';
+import { businessDate as localDate, isoDate, validateTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit } from '@/components/transactions/transaction-utils';
+import type { RecurringAction } from '@/components/recurring/recurring-utils';
+import { AccountDirectory } from '@/components/accounts/account-directory';
+import { useLedgerSession } from './useLedgerSession';
+import { accountDraft, ruleCommand } from './ledger-presentation';
+import type { TransactionKind } from '@/api/contracts';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { NekoMascot } from '@/shared/brand/Brand';
 import { AppShell } from '@/app/AppShell';
@@ -46,12 +47,11 @@ export const PrototypeApp = () => {
   const pathname = normalizePath(location.pathname);
   const view = viewForPath(pathname);
   const previousPath = useRef(pathname);
-  const [categories, setCategories] = useState(initialCategories);
+  const {snapshot,execute,accounts,rows,rules}=useLedgerSession();
+  const {categories,businessDay,recurringErrors,balances}=snapshot;
   const categoryDirectory = getCategoryDirectory(categories);
   const { expenses, incomes, allHistoryCats } = categoryDirectory;
-  const [accounts, setAccounts] = useState<PrototypeAccount[]>(initialAccounts);
   const { accountOptions, accountLabel } = getAccountDirectory(accounts);
-  const nextAccountSerial = useRef(4);
   const [recent, setRecent] = useState<Record<string, string[]>>({
     expense: ['e012', 'e011', 'e041', 'e03'],
     income: ['i011']
@@ -84,26 +84,11 @@ export const PrototypeApp = () => {
   const [target, setTarget] = useState('bank-1');
   const [date, setDate] = useState(localDate());
   const [note, setNote] = useState('');
-  const [ledger,setLedger]=useState<RecurringLedger<HistoryRow>>(()=>({rows:initial,rules:mockRules()}));
-  const ledgerRef=useRef(ledger);
-  const commitLedger=useCallback((next:RecurringLedger<HistoryRow>)=>{
-    if(next===ledgerRef.current)return;
-    ledgerRef.current=next;setLedger(next);
-  },[]);
-  const {rows,rules}=ledger;
-  const setRows=(next:HistoryRow[]|((old:HistoryRow[])=>HistoryRow[]))=>{
-    const current=ledgerRef.current;
-    commitLedger({...current,rows:typeof next==='function'?next(current.rows):next});
-  };
-  const [businessDay,setBusinessDay]=useState(localDate);
-  const [recurringErrors,setRecurringErrors]=useState<{id:string;message:string}[]>([]);
-  const balances = calculateBalances(rows, accounts);
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
   const categoryRefs = categoryReferences(rows, rules);
   const changeCategory = (change: CategoryChange) => {
-    const result = applyCategoryChange(categories, change, categoryRefs);
-    if (!result.error) setCategories(result.categories);
-    return result.error;
+    const result=execute({type:'category.change',change});
+    return result.ok?'':result.error.message;
   };
   const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
@@ -122,12 +107,12 @@ export const PrototypeApp = () => {
   const confirmAccountAction = () => {
     if (!accountAction || !selectedAccount || actionReason(accountAction, selectedAccount)) return;
     const id = selectedAccount.value;
+    const result=execute({type:'account.action',id,action:accountAction});
+    if(!result.ok){setMessage(result.error.message);return;}
     if (accountAction === 'delete') {
-      setAccounts(old => old.filter(a => a.value !== id));
       setSelectedAccountId(null);
       setMessage('Đã xóa tài khoản mẫu');
     } else {
-      setAccounts(old => old.map(a => a.value === id ? { ...a, archived: accountAction === 'archive' } : a));
       if (accountAction === 'archive') setSelectedAccountId(null);
       setMessage(accountAction === 'archive' ? 'Đã lưu trữ tài khoản' : 'Đã khôi phục tài khoản');
     }
@@ -144,35 +129,25 @@ export const PrototypeApp = () => {
   const saveAdjustment = (delta: number, reason: string) => {
     if (!adjustment || !adjustmentAccount || adjustmentAccount.archived || !Number.isSafeInteger(delta) || delta === 0) return 'Khoản điều chỉnh hoặc tài khoản không hợp lệ.';
     const original = adjustment.original;
-    const next: HistoryRow = {
-      id:original?.id??newTransactionId(),
-      name: 'Điều chỉnh số dư', kind: 'adjustment', account: adjustmentAccount.value,
-      amount: delta, date: original?.date ?? localDate().split('-').reverse().join('/'),
-      note: reason, Icon: SlidersHorizontal
-    };
-    const result=validateLedgerUpdate(ledgerRef.current.rows,next,accounts,original?.id);
-    if(!result.rows)return result.error;
-    setRows(result.rows);
+    const result=execute({type:'adjustment.save',id:original?.id??newTransactionId(),originalId:original?.id,account:adjustmentAccount.value,delta,note:reason});
+    if(!result.ok)return result.error.message;
     setAdjustment(null);
     setMessage(original ? 'Đã cập nhật điều chỉnh số dư' : 'Đã điều chỉnh số dư');
   };
   const openAddAccount = () => { setSelectedAccountId(null); setMessage(''); setAccountForm('create'); };
   const saveAccount = (input: AccountInput) => {
     if (accountForm === 'edit' && selectedAccount && !selectedAccount.archived) {
-      const id = selectedAccount.value;
-      const openingBalance = hasAccountTransactions(rows, id) ? selectedAccount.openingBalance : input.openingBalance;
-      const updated = accounts.map(a => a.value === id ? { ...a, ...input, openingBalance } : a);
-      if (!safeLedger(rows, updated)) return precisionError;
-      setAccounts(updated);
+      const id=selectedAccount.value;
+      const draft=accountDraft(input);
+      // Keep the existing locked opening balance contract.
+      if(hasAccountTransactions(rows,id))draft.openingBalance=selectedAccount.openingBalance;
+      const result=execute({type:'account.save',id,draft});
+      if(!result.ok)return result.error.message;
       setMessage('Đã cập nhật tài khoản mẫu');
     } else if (accountForm === 'create') {
-      const serial = nextAccountSerial.current;
-      const id = 'account-' + serial;
-      const updated = [...accounts, { ...input, value: id, serial }];
-      if (!safeLedger(rows, updated)) return precisionError;
-      nextAccountSerial.current++;
-      setAccounts(updated);
-      setSelectedAccountId(id);
+      const result=execute({type:'account.save',draft:accountDraft(input)});
+      if(!result.ok)return result.error.message;
+      setSelectedAccountId(result.accountId??null);
       setMessage('Đã tạo tài khoản mẫu');
     }
     setAccountForm(null);
@@ -239,21 +214,7 @@ export const PrototypeApp = () => {
     setDetail(null);
     setDialog(true);
   };
-  const recurringContext=useCallback((today:string):RecurringContext<HistoryRow>=>{
-    const {allHistoryCats:cats}=getCategoryDirectory(categories);
-    return {today,accounts,categories,makeRow:(r,d,id)=>{
-      const cat=cats.find(c=>c.id===r.category),n=Number(r.amount),fee=r.kind==='transfer'?Number(r.fee||0):0;
-      return {id,name:ruleName(r,cats),kind:r.kind,account:r.account,source:r.account,target:r.kind==='transfer'?r.target:undefined,
-        amount:r.kind==='expense'?-n:n,categoryId:r.kind==='transfer'?undefined:r.category,fee,feeCategoryId:fee?r.feeCategory:undefined,
-        note:r.note,date:prettyDate(d),Icon:r.kind==='transfer'?ArrowLeftRight:cat?.Icon??Wallet};
-    }};
-  },[accounts,categories]);
-  const syncRecurring=useCallback(()=>{
-    const today=localDate();setBusinessDay(today);
-    const result=processRecurring(ledgerRef.current,recurringContext(today));
-    commitLedger(result.ledger);
-    setRecurringErrors(old=>JSON.stringify(old)===JSON.stringify(result.errors)?old:result.errors);
-  },[commitLedger,recurringContext]);
+  const syncRecurring=useCallback(()=>{execute({type:'recurring.sync'});},[execute]);
   useEffect(()=>{
     syncRecurring();
     const timer=window.setInterval(syncRecurring,30000);
@@ -262,16 +223,13 @@ export const PrototypeApp = () => {
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',syncRecurring);document.removeEventListener('visibilitychange',foreground);};
   },[syncRecurring]);
   const ruleAction=(action:RecurringAction)=>{
-    const today=localDate(),result=applyRecurringAction(ledgerRef.current,action,recurringContext(today));
-    if(result.error)return result.error;
-    commitLedger(result.ledger);setBusinessDay(today);
-    const id=action.type==='create'||action.type==='edit'?action.rule.id:action.id;
-    setRecurringErrors(old=>old.filter(e=>e.id!==id));
-    return '';
+    const result=execute({type:'rule.action',action:ruleCommand(action)});
+    return result.ok?'':result.error.message;
   };
   const removeDetail = () => {
     if (!detail || !rowAccountsActive(detail)) return;
-    setRows(old => deleteTransaction(old,detail.id));
+    const result=execute({type:'transaction.delete',id:detail.id});
+    if(!result.ok){setMessage(result.error.message);return;}
     setConfirmDelete(false);
     setDetail(null);
     setMessage(rowKind(detail) === 'adjustment' ? 'Đã xóa điều chỉnh số dư' : 'Đã xóa giao dịch mẫu');
@@ -329,31 +287,13 @@ export const PrototypeApp = () => {
     const reason=validateTransaction({kind,amount,account,target,category,date,fee,feeCategory},accounts,categories,editing??undefined);
     if(reason){setError(reason);return;}
     const n=Number(amount),charge=kind==='transfer'?Number(fee||0):0;
-    const selectedCategory=allHistoryCats.find(o=>o.id===category);
-    const a = kind === 'expense' ? -n : kind === 'income' ? n : -charge;
-    const newRow: HistoryRow = {
-      id:editing?.id??newTransactionId(),
-      name: kind === 'transfer' ? 'Chuyển khoản' : selectedCategory!.value,
-      categoryId: kind === 'transfer' ? undefined : selectedCategory!.id,
-      note,
-      kind,
-      fee: charge,
-      feeCategoryId: charge ? feeCategory : undefined,
-      source: account,
-      target: kind === 'transfer' ? target : undefined,
-      account,
-      amount: kind === 'transfer' ? n : a,
-      date: date.split('-').reverse().join('/'),
-      Icon: kind === 'transfer' ? ArrowLeftRight : selectedCategory!.Icon
-    };
-    const result=validateLedgerUpdate(ledgerRef.current.rows,newRow,accounts,editing?.id);
-    if(!result.rows){setError(result.error);return;}
+    const result=execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft:{kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note}});
+    if(!result.ok){setError(result.error.message);return;}
     savingRef.current = true;
     setSaving(true);
     if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && feeReplacement) setFeePreference(feeCategory);
     lastManualAccount.current=account;
     if(kind!=='transfer'&&formMode!=='edit')setRecent(old=>({...old,[kind]:recentCategoryIds(old[kind]??[],category)}));
-    setRows(result.rows);
     setTimeout(() => {
       savingRef.current = false;
       setSaving(false);
