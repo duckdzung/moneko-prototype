@@ -27,7 +27,10 @@ test('DUC-23 rendered accessibility evidence across seed screens and dialogs',as
       };
       const controls=[...document.querySelectorAll('button,input,textarea,select,a[href],[role=button],[role=combobox]')].filter(e=>visible(e)&&!e.matches(':disabled,[aria-disabled=true]'));
       const small=controls.flatMap(e=>{
-        const b=e.getBoundingClientRect();
+        const box=e.getBoundingClientRect();
+        // A native checkbox may use its associated wrapping label as the actual hit area.
+        const label=e.matches('input[type=checkbox],input[type=radio]')?Array.from(e.labels??[]).find(visible):undefined;
+        const b=label?.getBoundingClientRect()??box;
         return b.width<44||b.height<44?[{tag:e.tagName,role:e.getAttribute('role'),label:e.getAttribute('aria-label')||e.textContent.trim().slice(0,100)||e.getAttribute('placeholder'),width:b.width,height:b.height}]:[];
       });
       return {axeVersion:audit.testEngine.version,violations:audit.violations.map(({id,impact,description,helpUrl,nodes})=>({id,impact,description,helpUrl,nodes:nodes.map(({target,html,failureSummary})=>({target,html,failureSummary}))})),incomplete:audit.incomplete.map(({id,impact,nodes})=>({id,impact,nodes:nodes.map(({target,failureSummary})=>({target,failureSummary}))})),passes:audit.passes.map(x=>x.id),viewport:{width:innerWidth,height:innerHeight},horizontalOverflow:document.documentElement.scrollWidth>innerWidth,smallTargets:small,activeElement:document.activeElement?.getAttribute('aria-label')||document.activeElement?.tagName,lang:document.documentElement.lang,title:document.title};

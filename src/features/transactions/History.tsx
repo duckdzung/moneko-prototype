@@ -132,7 +132,7 @@ export function History({
   return <div className="mk-history"><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => onTabChange('history')}>Lịch sử</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => onTabChange('recurring')}>Định kỳ</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
  <section className="mk-card mk-history-period"><div className="mk-period-bar mk-period-compact"><button type="button" aria-label="Tháng trước" disabled={custom} onClick={() => shift(-1)}><ChevronRight size={20} style={{
               transform: 'rotate(180deg)'
-            }} /></button><div className="mk-month-root" ref={monthRoot}><button ref={monthButton} className="mk-month-button" aria-label="Chọn tháng và năm" aria-expanded={monthOpen} onClick={() => {
+            }} /></button><div className="mk-month-root" ref={monthRoot}><button ref={monthButton} className="mk-month-button" aria-label={'Chọn tháng và năm: '+periodLabel} aria-expanded={monthOpen} onClick={() => {
               setPickerYear(Number(month.slice(0, 4)));
               setMonthOpen(v => !v);
             }}><Calendar size={18} /><span>{periodLabel}</span><ChevronDown size={16} /></button>{monthOpen && <><div className="mk-month-scrim" onClick={closeMonth} /><div className="mk-month-popover" role="dialog" aria-label="Chọn tháng và năm" onKeyDown={e => {

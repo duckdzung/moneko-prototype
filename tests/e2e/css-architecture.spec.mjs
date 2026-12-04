@@ -8,7 +8,7 @@ test('DUC-16: scoped category layout, focus, motion and short viewport overlay',
   await page.getByRole('button', { name: /^Danh mục Quản lý/ }).click();
   const region = page.locator('section[aria-label="Quản lý danh mục"]');
   await expect(region).toBeVisible();
-  const food = region.getByRole('button', { name: 'Ăn uống, 3 danh mục con' });
+  const food = region.getByRole('button', { name: 'Ăn uống 3 danh mục con' });
   for (const [width, height] of [[320,844],[390,844],[768,1024],[1024,768],[1440,900],[390,480]]) {
     await page.setViewportSize({ width, height });
     const layout = await region.evaluate(element => {
