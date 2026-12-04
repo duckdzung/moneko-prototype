@@ -1,7 +1,7 @@
-import { useContext, useState, useId, useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
-import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, pointerWithin, closestCenter } from '@dnd-kit/core';
-import type { DragEndEvent, CollisionDetection, KeyboardCoordinateGetter } from '@dnd-kit/core';
+import { createContext, useContext, useState, useId, useEffect, useRef } from 'react';
+import type { ReactNode, KeyboardEvent } from 'react';
+import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors, pointerWithin, closestCenter } from '@dnd-kit/core';
+import type { DragEndEvent, CollisionDetection } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, ListOrdered, X, Check } from 'lucide-react';
@@ -19,7 +19,9 @@ function CategoryIcon({ item }: { item: CategoryItem }) {
 }
 type Action = 'edit' | 'move' | 'archive' | 'restore' | 'delete';
 type MenuOption = { label: string; run: () => void; destructive?: boolean; disabled?: boolean; Icon: typeof Tags };
-type SortableHandle = Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setActivatorNodeRef'>;
+type SortableHandle = Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setActivatorNodeRef'> & {
+  keyboardActive:boolean; keyboardKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>void; cancelKeyboard:()=>void;
+};
 function CategoryMenu({ name, options, sortable }: { name: string; options: MenuOption[]; sortable?: SortableHandle }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
@@ -32,7 +34,7 @@ function CategoryMenu({ name, options, sortable }: { name: string; options: Menu
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
   return <div className="mk-category-menu-root" ref={root} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
-    <button type="button" {...sortable?.attributes} {...sortable?.listeners} ref={node=>{trigger.current=node;sortable?.setActivatorNodeRef(node);}} className={sortable?'mk-category-grip':undefined} aria-label={(sortable?'Sắp xếp ':'Tùy chọn ') + name} title={sortable?'Giữ và kéo; nhấn để xem thao tác sắp xếp':undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>{sortable?<GripVertical size={20} aria-hidden="true"/>:<Ellipsis size={20} aria-hidden="true"/>}</button>
+    <button type="button" {...sortable?.attributes} {...sortable?.listeners} ref={node=>{trigger.current=node;sortable?.setActivatorNodeRef(node);}} className={sortable?'mk-category-grip':undefined} aria-label={(sortable?'Sắp xếp ':'Tùy chọn ') + name} title={sortable?'Giữ và kéo; nhấn để xem thao tác sắp xếp':undefined} aria-haspopup="menu" aria-expanded={open} aria-pressed={sortable?.keyboardActive||sortable?.attributes['aria-pressed']} onKeyDown={sortable?.keyboardKeyDown} onBlur={sortable?.cancelKeyboard} onPointerDown={sortable?.cancelKeyboard} onClick={() => { if(!sortable?.keyboardActive)setOpen(v => !v); }}>{sortable?<GripVertical size={20} aria-hidden="true"/>:<Ellipsis size={20} aria-hidden="true"/>}</button>
     {open && <div role="menu" className="mk-category-menu" onKeyDown={e => {
       const buttons = items(), i = buttons.findIndex(x => x === document.activeElement);
       if (e.key === 'Escape') { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
@@ -87,37 +89,69 @@ function MoveDialog({ record, onClose, onSave }: { record: CategoryRecord; onClo
 }
 /* Each sibling list owns its DndContext; drag cannot change parent or type. */
 const siblingCollision: CollisionDetection = args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
-function SiblingSort({ ids, onReorder, children }: { ids:string[]; onReorder:(id:string,targetId:string)=>void; children:ReactNode }) {
-  // Use the actual sibling order rather than nearest visual corners (expanded roots vary in height).
-  const keyboardCoordinates:KeyboardCoordinateGetter=(event,{active,context,currentCoordinates})=>{
-    if(event.code!=='ArrowDown'&&event.code!=='ArrowUp')return;
-    event.preventDefault();
-    const from=ids.indexOf(String(context.over?.id??active));
-    if(from<0||!context.collisionRect)return;
-    const target=ids[from+(event.code==='ArrowDown'?1:-1)];
-    if(!target)return;
-    const rect=context.droppableRects.get(target);
-    if(!rect)return;
-    return {x:currentCoordinates.x,y:rect.top+(rect.height-context.collisionRect.height)/2};
-  };
+type KeyboardPick={id:string;target:string};
+type KeyboardSortState={
+  pick:KeyboardPick|null;
+  keyDown:(id:string,event:KeyboardEvent<HTMLButtonElement>)=>void;
+  cancel:(id:string)=>void;
+};
+const KeyboardSortContext=createContext<KeyboardSortState>({pick:null,keyDown:()=>{},cancel:()=>{}});
+function SiblingSort({ ids, enabled, onReorder, children }: { ids:string[]; enabled:boolean; onReorder:(id:string,targetId:string)=>void; children:ReactNode }) {
+  // Keyboard reordering uses sibling IDs, not collision geometry. Pointer/touch continue using dnd-kit.
+  const [pick,setPick]=useState<KeyboardPick|null>(null),[announcement,setAnnouncement]=useState('');
   const sensors=useSensors(
     useSensor(MouseSensor,{activationConstraint:{distance:6}}),
-    useSensor(TouchSensor,{activationConstraint:{delay:180,tolerance:8}}),
-    useSensor(KeyboardSensor,{coordinateGetter:keyboardCoordinates,scrollBehavior:'auto',keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space','Tab']}})
+    useSensor(TouchSensor,{activationConstraint:{delay:180,tolerance:8}})
   );
+  const current=enabled&&pick&&ids.includes(pick.id)&&ids.includes(pick.target)?pick:null;
+  const cancel=(id:string)=>{
+    if(current?.id===id){setPick(null);setAnnouncement('Đã hủy sắp xếp.');}
+  };
+  const keyDown=(id:string,event:KeyboardEvent<HTMLButtonElement>)=>{
+    if(!enabled||!ids.includes(id))return;
+    if(event.code==='Space'){
+      event.preventDefault();event.stopPropagation();
+      if(event.repeat)return;
+      if(current?.id===id){
+        setPick(null);
+        if(id!==current.target){onReorder(id,current.target);setAnnouncement('Đã chuyển đến vị trí '+(ids.indexOf(current.target)+1)+'.');}
+        else setAnnouncement('Thứ tự không thay đổi.');
+      }else{
+        setPick({id,target:id});setAnnouncement('Đã chọn danh mục ở vị trí '+(ids.indexOf(id)+1)+' trên '+ids.length+'. Dùng phím lên xuống, Space để thả hoặc Escape để hủy.');
+      }
+      return;
+    }
+    if(current?.id!==id)return;
+    if(event.code==='Escape'){event.preventDefault();event.stopPropagation();cancel(id);return;}
+    if(event.code==='Tab'){cancel(id);return;}
+    if(event.code==='Enter'){event.preventDefault();return;}
+    if(event.code!=='ArrowDown'&&event.code!=='ArrowUp')return;
+    event.preventDefault();event.stopPropagation();
+    const target=ids[ids.indexOf(current.target)+(event.code==='ArrowDown'?1:-1)];
+    if(target){setPick({id,target});setAnnouncement('Vị trí thả '+(ids.indexOf(target)+1)+' trên '+ids.length+'.');}
+  };
   const finish=({active,over}:DragEndEvent)=>{
     if(over&&active.id!==over.id&&ids.includes(String(active.id))&&ids.includes(String(over.id)))onReorder(String(active.id),String(over.id));
   };
-  return <DndContext sensors={sensors} collisionDetection={siblingCollision} modifiers={[restrictToVerticalAxis]} onDragEnd={finish} autoScroll accessibility={{screenReaderInstructions:{draggable:'Nhấn Space để bắt đầu kéo, phím lên xuống để di chuyển, Space để thả, Escape để hủy. Enter mở menu sắp xếp.'}}}>
-    <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
-  </DndContext>;
+  return <KeyboardSortContext.Provider value={{pick:current,keyDown,cancel}}>
+    <DndContext sensors={sensors} collisionDetection={siblingCollision} modifiers={[restrictToVerticalAxis]} onDragStart={()=>{setPick(null);setAnnouncement('');}} onDragEnd={finish} autoScroll accessibility={{screenReaderInstructions:{draggable:'Nhấn Space để bắt đầu kéo, phím lên xuống để di chuyển, Space để thả, Escape để hủy. Enter mở menu sắp xếp.'}}}>
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+    </DndContext>
+    {enabled&&<span className="mk-category-sr-status" role="status" aria-live="polite">{announcement}</span>}
+  </KeyboardSortContext.Provider>;
 }
 function SortableCategoryRow({ id, enabled, as:Tag, className, children }: { id:string; enabled:boolean; as:'div'|'li'; className?:string; children:(sortable:SortableHandle)=>ReactNode }) {
   const sortable=useSortable({id,disabled:!enabled});
+  const keyboard=useContext(KeyboardSortContext);
+  const keyboardActive=enabled&&keyboard.pick?.id===id, keyboardTarget=enabled&&keyboard.pick?.target===id&&!keyboardActive;
   const {transform,transition,isDragging,isOver,isSorting,setNodeRef}=sortable;
+  const node=useRef<HTMLElement|null>(null);
+  useEffect(()=>{if(keyboardTarget)node.current?.scrollIntoView({block:'nearest'});},[keyboardTarget]);
   const style=enabled?{transform:transform?'translate3d('+transform.x+'px,'+transform.y+'px,0) scaleX('+transform.scaleX+') scaleY('+transform.scaleY+')':undefined,transition,zIndex:isDragging?20:undefined,position:'relative' as const}:undefined;
-  return <Tag ref={setNodeRef} className={(className??'')+(isDragging?' mk-category-dragging':isSorting&&isOver?' mk-category-drop-target':'')} style={style}>{children(sortable)}</Tag>;
+  const handle:SortableHandle={...sortable,keyboardActive,keyboardKeyDown:event=>keyboard.keyDown(id,event),cancelKeyboard:()=>keyboard.cancel(id)};
+  return <Tag ref={element=>{node.current=element;setNodeRef(element);}} className={(className??'')+(isDragging||keyboardActive?' mk-category-dragging':keyboardTarget||isSorting&&isOver?' mk-category-drop-target':'')} style={style}>{children(handle)}</Tag>;
 }
+
 type Props = { onBack: () => void; refs: CategoryReference[]; onChange: (change: CategoryChange) => string };
 type Editor = { kind:'form'; record:CategoryRecord; existing:boolean } | { kind:'move'; record:CategoryRecord } | { kind:'archive'|'restore'|'delete'; record:CategoryRecord };
 export function CategoryManagement({ onBack, refs, onChange }: Props) {
@@ -187,11 +221,11 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     {reordering&&<p className="mk-category-reorder-hint" role="status">Giữ và kéo biểu tượng để sắp xếp. Nhấn biểu tượng để xem thao tác lên/xuống.</p>}
     {notice&&<p role="status" className="mk-sub">{notice}</p>}
     <div className="mk-card mk-category-tree" key={type} aria-label="Danh mục hoạt động">
-      <SiblingSort ids={groups.map(g=>g.id)} onReorder={reorder}>{groups.length?groups.map(group=>{
+      <SiblingSort key={String(reordering)} ids={groups.map(g=>g.id)} enabled={reordering} onReorder={reorder}>{groups.length?groups.map(group=>{
         const children=(group.children??[]).filter(c=>!c.archived),label=children.length+' danh mục con',open=children.length>0&&expanded.includes(group.id),id='category-children-'+group.id;
         return <SortableCategoryRow as="div" className="mk-category-group" key={group.id} id={group.id} enabled={reordering}>{sortable=><>
           <div className="mk-category-row-wrap">{children.length>0?<button type="button" className="mk-category-parent-row mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}><span className="mk-category-disclosure" aria-hidden="true">{open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</span><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></button>:<div className="mk-category-parent-row"><span className="mk-category-disclosure" aria-hidden="true"/><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div>}{reordering?reorderMenu(group,sortable):menu(group)}</div>
-          <SiblingSort ids={open?children.map(c=>c.id):[]} onReorder={reorder}><ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><SortableCategoryRow as="li" key={c.id} id={c.id} enabled={reordering&&open}>{childSortable=><><CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{reordering?reorderMenu(c,childSortable):menu(c)}</>}</SortableCategoryRow>)}</ul></SiblingSort>
+          <SiblingSort key={String(open)} ids={open?children.map(c=>c.id):[]} enabled={reordering&&open} onReorder={reorder}><ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><SortableCategoryRow as="li" key={c.id} id={c.id} enabled={reordering&&open}>{childSortable=><><CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{reordering?reorderMenu(c,childSortable):menu(c)}</>}</SortableCategoryRow>)}</ul></SiblingSort>
         </>}</SortableCategoryRow>;
       }):<div className="mk-category-list-empty"><Tags size={28}/><p>Chưa có danh mục hoạt động.</p></div>}</SiblingSort>
     </div>
