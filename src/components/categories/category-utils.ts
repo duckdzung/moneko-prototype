@@ -57,3 +57,101 @@ export function compatibleCategory(categories: CategoryRecord[], id: string, typ
 export function resolveFeeCategory(categories: CategoryRecord[], preferredId: string): string | undefined {
   return categories.some(c => c.id === preferredId && c.type === 'expense') && isCategoryActive(categories, preferredId) ? preferredId : undefined;
 }
+
+export type CategoryReference = { id: string; label: string; blocksArchive: boolean };
+type TransactionReference = { categoryId?: string; feeCategoryId?: string; fee?: number; kind: string };
+type RecurringReference = { id: string; kind: string; category: string; feeCategory: string; fee: string; status: string; note?: string };
+type BudgetReference = { name: string; active: boolean; allCategories: boolean; categoryIds: string[] };
+export function categoryReferences(rows: TransactionReference[], rules: RecurringReference[], budgets: BudgetReference[] = []): CategoryReference[] {
+  const refs: CategoryReference[] = [];
+  for (const r of rows) {
+    const id = r.kind === 'transfer' ? (r.fee ? r.feeCategoryId : undefined) : r.categoryId;
+    if (id) refs.push({ id, label: 'Giao dịch', blocksArchive: false });
+  }
+  for (const r of rules) {
+    const id = r.kind === 'transfer' ? (Number(r.fee) > 0 ? r.feeCategory : '') : r.category;
+    if (id) refs.push({ id, label: 'Định kỳ: ' + (r.note || r.id), blocksArchive: r.status === 'active' });
+  }
+  for (const b of budgets) if (!b.allCategories) for (const id of b.categoryIds) refs.push({ id, label: 'Ngân sách: ' + b.name, blocksArchive: b.active });
+  return refs;
+}
+export const categorySubtree = (categories: CategoryRecord[], id: string) =>
+  categories.filter(c => c.id === id || c.parentId === id);
+export const categoryHasReferences = (categories: CategoryRecord[], id: string, refs: CategoryReference[]) =>
+  categorySubtree(categories, id).some(c => refs.some(r => r.id === c.id));
+export function categoryArchiveBlockers(categories: CategoryRecord[], id: string, refs: CategoryReference[]) {
+  const ids = categorySubtree(categories, id).map(c => c.id);
+  return [...new Set(refs.filter(r => r.blocksArchive && ids.includes(r.id)).map(r => r.label))];
+}
+export function categoryActionReason(categories: CategoryRecord[], id: string, action: 'archive' | 'restore' | 'delete', refs: CategoryReference[]): string {
+  const c = categories.find(x => x.id === id);
+  if (!c) return 'Danh mục không còn tồn tại.';
+  if (action === 'archive') {
+    if (!isCategoryActive(categories, id)) return 'Danh mục đã lưu trữ.';
+    const blockers = categoryArchiveBlockers(categories, id, refs);
+    if (blockers.length) return 'Dừng hoặc đổi danh mục liên quan trước: ' + blockers.join('; ') + '.';
+  }
+  if (action === 'restore') {
+    if (isCategoryActive(categories, id)) return 'Danh mục đang hoạt động.';
+    if (c.parentId !== null && !isCategoryActive(categories, c.parentId)) return 'Khôi phục danh mục cha trước.';
+  }
+  if (action === 'delete') {
+    if (categories.some(x => x.parentId === id)) return 'Danh mục còn danh mục con. Xóa hoặc di chuyển các danh mục con trước.';
+    if (refs.some(r => r.id === id)) return 'Danh mục còn dữ liệu tham chiếu. Hãy lưu trữ thay vì xóa.';
+  }
+  return '';
+}
+export type CategoryChange =
+  | { action: 'save'; record: CategoryRecord }
+  | { action: 'move'; id: string; parentId: string }
+  | { action: 'reorder'; id: string; targetId: string }
+  | { action: 'archive' | 'restore' | 'delete'; id: string };
+export type CategoryChangeResult = { categories: CategoryRecord[]; error: string };
+export function applyCategoryChange(categories: CategoryRecord[], change: CategoryChange, refs: CategoryReference[]): CategoryChangeResult {
+  const fail = (error: string): CategoryChangeResult => ({ categories, error });
+  const ok = (next: CategoryRecord[]): CategoryChangeResult => ({ categories: next, error: '' });
+  const nextOrder = (type: CategoryType, parentId: string | null) =>
+    Math.max(-1, ...siblings(categories, type, parentId).map(c => c.order)) + 1;
+  if (change.action === 'save') {
+    const draft = { ...change.record, value: change.record.value.trim().normalize('NFC') };
+    const old = categories.find(c => c.id === draft.id);
+    if (!draft.id || !['expense', 'income'].includes(draft.type)) return fail('Danh mục không hợp lệ.');
+    if (old && !isCategoryActive(categories, old.id)) return fail('Khôi phục danh mục trước khi chỉnh sửa.');
+    if (old && draft.parentId !== old.parentId) return fail('Sử dụng Di chuyển để đổi danh mục cha.');
+    if (old && old.type !== draft.type && (old.parentId !== null || categoryHasReferences(categories, old.id, refs))) return fail('Không thể đổi loại danh mục này.');
+    const error = validateCategoryPlacement(categories, draft);
+    if (error) return fail(error);
+    if (!old) return ok([...categories, { ...draft, order: nextOrder(draft.type, draft.parentId), archived: false }]);
+    const typeChanged = old.type !== draft.type;
+    return ok(categories.map(c => c.id === old.id ? { ...draft, order: typeChanged ? nextOrder(draft.type, null) : old.order, archived: old.archived } : typeChanged && c.parentId === old.id ? { ...c, type: draft.type } : c));
+  }
+  const c = categories.find(x => x.id === change.id);
+  if (!c) return fail('Danh mục không còn tồn tại.');
+  if (change.action === 'move') {
+    if (!isCategoryActive(categories, c.id) || c.parentId === null) return fail('Chỉ di chuyển danh mục con đang hoạt động.');
+    if (change.parentId === c.parentId) return ok(categories);
+    const moved = { ...c, parentId: change.parentId };
+    const error = validateCategoryPlacement(categories, moved);
+    if (error) return fail(error);
+    return ok(categories.map(x => x.id === c.id ? { ...moved, order: nextOrder(c.type, change.parentId) } : x));
+  }
+  if (change.action === 'reorder') {
+    const ordered = siblings(categories, c.type, c.parentId);
+    const active = ordered.filter(x => isCategoryActive(categories, x.id));
+    const from = active.findIndex(x => x.id === c.id), to = active.findIndex(x => x.id === change.targetId);
+    if (from < 0 || to < 0) return fail('Chỉ sắp xếp danh mục hoạt động trong cùng nhóm.');
+    if (from === to) return ok(categories);
+    const [item] = active.splice(from, 1);
+    active.splice(to, 0, item);
+    let index = 0;
+    const order = new Map(ordered.map((x, i) => [isCategoryActive(categories, x.id) ? active[index++].id : x.id, i]));
+    return ok(categories.map(x => order.has(x.id) ? { ...x, order: order.get(x.id)! } : x));
+  }
+  const reason = categoryActionReason(categories, c.id, change.action, refs);
+  if (reason) return fail(reason);
+  if (change.action === 'delete') return ok(categories.filter(x => x.id !== c.id));
+  return ok(categories.map(x => x.id === c.id ? { ...x, archived: change.action === 'archive' } : x));
+}
+export function canUseCategory(categories: CategoryRecord[], id: string, type: CategoryType, originalId?: string) {
+  return categories.some(c => c.id === id && c.type === type) && (isCategoryActive(categories, id) || !!originalId && originalId === id);
+}
