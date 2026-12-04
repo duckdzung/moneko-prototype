@@ -76,15 +76,6 @@ export function AccountSelector({
  {open && options.length > 0 && <div id={id + '-list'} role="listbox" aria-labelledby={id + '-label'} className="mk-select-menu">{options.map((o, i) => <div key={o.value} id={id + '-' + i} role="option" aria-selected={o.value === value} className={'mk-select-option ' + (active === i ? 'highlight ' : '') + (o.value === value ? 'chosen' : '')} onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()} onClick={() => choose(o.value)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.group && <small>{o.group}</small>}{o.label ?? o.value}</span>{o.value === value && <Check size={18} className="mk-select-check" />}</div>)}</div>}
  </div>;
 }
-export const flattenCategories = (groups: CategoryNode[]) => groups.filter(g => !g.archived).flatMap(g => [{
-  ...g,
-  path: g.value,
-  parentId: g.id
-}, ...(g.children ?? []).filter(c => !c.archived).map(c => ({
-  ...c,
-  path: g.value + ' / ' + c.value,
-  parentId: g.id
-}))]);
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 export function CategorySelector({
   value,

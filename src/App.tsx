@@ -1,7 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { PrototypeApp } from './app/PrototypeApp';
 import { NavigationGuard } from './app/NavigationGuard';
-import { RouteScreen } from './app/routes';
+import { RouteScreen } from './app/RouteScreen';
 
 const router = createBrowserRouter([{
   path: '/',

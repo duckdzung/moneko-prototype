@@ -17,8 +17,8 @@ export type Clock = () => number;
 const localDate = (iso: string) => iso.split('-').reverse().join('/');
 const toDraft = (d: TransactionInput): TransactionDraft => ({ kind:d.kind, amount:String(d.amount), account:d.account, target:d.target, category:d.category, date:d.date, fee:d.fee ? String(d.fee) : '', feeCategory:d.feeCategory });
 const toRule = (r: RuleInput): Rule => {
-  const { date: _date, ...draft } = toDraft({...r,date:r.start});
-  return {...draft,id:r.id,note:r.note,interval:String(r.interval),unit:r.unit,start:r.start,end:r.end,status:'active',next:'',generated:[]};
+  const { kind, amount, account, target, category, fee, feeCategory } = toDraft({...r,date:r.start});
+  return {kind,amount,account,target,category,fee,feeCategory,id:r.id,note:r.note,interval:String(r.interval),unit:r.unit,start:r.start,end:r.end,status:'active',next:'',generated:[]};
 };
 function ruleDto(r: Rule): RuleDto {
   return { id:r.id, kind:r.kind as RuleDto['kind'], amount:Number(r.amount), account:r.account, target:r.target, category:r.category, fee:Number(r.fee || 0), feeCategory:r.feeCategory, note:r.note, interval:Number(r.interval), unit:r.unit as RuleDto['unit'],start:r.start,end:r.end,status:r.status,next:r.next,generated:r.generated };
