@@ -5,8 +5,7 @@ export type LedgerRow = { kind: string; account: string; amount: number; source?
 export type AccountAction = 'archive' | 'restore' | 'delete';
 type RuleReference = { kind: string; account: string; target?: string; status: string };
 
-export const money = (n: number) => n.toLocaleString('vi-VN') + ' ₫';
-export const formatDigits = (v: string) => v.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export { money, formatDigits } from '../../shared/business/money.js';
 export const accountGroups = [
   { type: 'cash', label: 'Tiền mặt' },
   { type: 'bank', label: 'Tài khoản ngân hàng' },

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialCategories, siblings, isCategoryActive, normalizeCategoryName, validateCategoryPlacement, categoryMatches, compatibleCategory, resolveFeeCategory, DEFAULT_FEE_CATEGORY_ID } from '../.test-build/categories/category-utils.js';
+import { initialCategories, siblings, isCategoryActive, normalizeCategoryName, validateCategoryPlacement, categoryMatches, compatibleCategory, resolveFeeCategory, DEFAULT_FEE_CATEGORY_ID } from '../.test-build/components/categories/category-utils.js';
 
 test('DUC-6 AC-01: 48 unique stable seed IDs, 4 income and 10 expense roots', () => {
   const c = initialCategories();
@@ -76,7 +76,7 @@ test('AC-12: fee resolution requires active expense; never silently substitutes'
   assert.equal(resolveFeeCategory(c, 'e011'), 'e011');
 });
 
-import { applyCategoryChange, categoryReferences, categoryHasReferences, categoryArchiveBlockers, canUseCategory } from '../.test-build/categories/category-utils.js';
+import { applyCategoryChange, categoryReferences, categoryHasReferences, categoryArchiveBlockers, canUseCategory } from '../.test-build/components/categories/category-utils.js';
 
 const apply = (categories, change, refs = []) => {
   const result = applyCategoryChange(categories,change,refs);

@@ -11,6 +11,7 @@ import { categoryActionReason, categoryHasReferences, categorySubtree, isCategor
 import type { CategoryType, CategoryRecord, CategoryReference, CategoryChange } from './category-utils';
 import { Button, Input, Alert } from '../../shared/ui/Controls';
 import { DialogSurface } from '../../shared/ui/DialogSurface';
+import { allowDiscard } from '../../shared/business/discard';
 import './CategoryManagement.css';
 import styles from './CategoryPage.module.css';
 
@@ -57,7 +58,7 @@ function CategoryForm({ initial, existing, refs, onClose, onSave }: { initial: C
   const locked = draft.parentId !== null || existing && categoryHasReferences(categories, initial.id, refs);
   const Icon = categoryIcons[draft.icon] ?? Tags;
   const parent = allHistoryCats.find(c => c.id === draft.parentId);
-  const close = () => { if (JSON.stringify(draft) === JSON.stringify(initial) || window.confirm('Bỏ thay đổi chưa lưu?')) onClose(); };
+  const close = () => { if (allowDiscard(JSON.stringify(draft), JSON.stringify(initial))) onClose(); };
   return <CategoryDialog title={existing ? 'Chỉnh sửa danh mục' : 'Thêm danh mục'} onClose={close}>
     <form className="mk-category-form" onSubmit={e => { e.preventDefault(); const reason = onSave({ action:'save', record:draft }); if (reason) setError(reason); }}>
       <div className="mk-category-preview"><span className={'mk-icon ' + draft.tone}><Icon size={24}/></span><div className="mk-category-copy"><b>{draft.value.trim() || 'Tên danh mục'}</b><small>{parent ? parent.value + ' / Danh mục con' : 'Danh mục cha'}</small></div></div>

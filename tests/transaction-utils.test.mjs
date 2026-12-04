@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { businessDate, validDate, sortTransactions, upsertTransaction, deleteTransaction, validateTransaction, validateLedgerUpdate, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../.test-build/transactions/transaction-utils.js';
-import { initialCategories } from '../.test-build/categories/category-utils.js';
-import { calculateBalances, summarizeRows } from '../.test-build/accounts/account-utils.js';
+import { businessDate, validDate, sortTransactions, upsertTransaction, deleteTransaction, validateTransaction, validateLedgerUpdate, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit, filterTransactions, feeMatches } from '../.test-build/components/transactions/transaction-utils.js';
+import { initialCategories } from '../.test-build/components/categories/category-utils.js';
+import { calculateBalances, summarizeRows } from '../.test-build/components/accounts/account-utils.js';
 
 const cats=initialCategories();
 const accounts=[{value:'a',openingBalance:1000},{value:'b',openingBalance:0},{value:'c',openingBalance:0,archived:true}];
