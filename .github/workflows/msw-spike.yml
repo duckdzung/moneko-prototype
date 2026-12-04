@@ -1,0 +1,67 @@
+name: DUC-21 MSW compatibility spike
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/msw-spike.yml'
+      - 'tests/msw-spike/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-msw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - name: Install locked app dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+      - name: Resolve candidate in disposable checkout only
+        run: |
+          mkdir -p msw-evidence
+          yarn add --dev --exact --ignore-scripts --non-interactive msw@3.0.8
+          node --input-type=module -e 'import fs from "node:fs"; const read=n=>JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json","utf8")); const m=read("msw"); console.log(JSON.stringify({node:process.version,msw:m.version,engines:m.engines,peerDependencies:m.peerDependencies,dependencies:m.dependencies,vite:read("vite").version,typescript:read("typescript").version},null,2)); if(m.version!=="3.0.8"||read("vite").version!=="6.2.0"||read("typescript").version!=="5.7.3")process.exit(1)' | tee msw-evidence/versions.json
+          cp package.json yarn.lock msw-evidence/
+          git diff -- package.json yarn.lock > msw-evidence/lock.diff
+      - name: Audit resolved candidate graph in isolation
+        run: |
+          mkdir -p /tmp/moneko-msw-audit
+          cd /tmp/moneko-msw-audit
+          printf '%s\n' '{"private":true,"dependencies":{"msw":"3.0.8"}}' > package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cp package-lock.json "$GITHUB_WORKSPACE/msw-evidence/audit-package-lock.json"
+          npm audit --json > "$GITHUB_WORKSPACE/msw-evidence/audit.json"
+          cat "$GITHUB_WORKSPACE/msw-evidence/audit.json"
+      - name: Compile fixture and run real Node fetch through MSW
+        run: |
+          yarn tsc --skipLibCheck --strict --target ES2020 --module ESNext --moduleResolution bundler --rootDir . --outDir .msw-spike-build tests/msw-spike/main.ts
+          node tests/msw-spike/node-smoke.mjs
+      - name: Build isolated browser fixture with generated worker
+        run: |
+          mkdir -p tests/msw-spike/public
+          yarn msw init tests/msw-spike/public --save
+          test -s tests/msw-spike/public/mockServiceWorker.js
+          cp tests/msw-spike/public/mockServiceWorker.js msw-evidence/
+          yarn vite build tests/msw-spike
+          test -s tests/msw-spike/dist/mockServiceWorker.js
+      - name: Install isolated Playwright
+        run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chromium
+      - name: Browser HTTP interception and lifecycle
+        run: node tests/msw-spike/browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msw-spike-evidence
+          path: msw-evidence/
+          if-no-files-found: error
+          retention-days: 7
