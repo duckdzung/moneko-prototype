@@ -34,3 +34,6 @@ Separate disposable-runner workflow checks 20 unused export roots against reposi
 
 ## CSS/theme cleanup candidate
 Replace five legacy `.mk` aliases with identical semantic token references in the two legacy stylesheets; remove inactive dark export theme and unused generic export palette, keep exact four base reset colors and image fallback colors in named centralized tokens. Preserve existing base utility application and source scanning. Remove duplicate force-light render/listeners; set Vietnamese document language and product title. This is not a new palette. Legacy scoped selectors remain to be evaluated separately; do not claim complete CSS bridge removal until checked. Exact-head visual comparison and native date/input behavior regression required.
+
+## Rendered accessibility audit candidate
+Isolated axe-core runner (exact resolved version and lock/audit captured; no application dependency) scans WCAG 2/2.1/2.2 A/AA tags, full failure and incomplete node evidence, 44px control-size candidates, horizontal overflow, lang/title and screenshots on six viewport profiles, including account and transaction forms and category picker. Existing keyboard/focus/reduced-motion cases retained. Audit is evidence, not WCAG certification; review actual violations and physical-device gaps. Do not bypass failures or silently change approved palette.
