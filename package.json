@@ -10,7 +10,8 @@
     "test": "tsc --target ES2020 --module ES2020 --moduleResolution bundler --skipLibCheck --strict --rootDir src/components --outDir .test-build src/components/accounts/account-utils.ts src/components/categories/category-utils.ts src/components/transactions/transaction-utils.ts src/components/recurring/recurring-utils.ts && node --test tests/*.test.mjs",
     "preview": "vite preview",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint:css": "node --test scripts/css-policy.test.mjs && prettier --check src/components/categories/CategoryPage.module.css"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -151,7 +151,6 @@ body {
     font-family: var(--font-heading);
   }
   html,
-  body,
   #root {
     height: 100%;
     width: 100%;
