@@ -1,3 +1,4 @@
+import '@/components/generated/OverviewResponsive.css';
 import { historyTypes } from '@/features/transactions/transaction-presentation';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Button, Textarea, Alert } from '@/shared/ui/Controls';
@@ -21,7 +22,6 @@ import { allowDiscard } from '@/shared/business/discard';
 import { businessDate as localDate, isoDate, validateTransaction, validateLedgerUpdate, deleteTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit } from '@/components/transactions/transaction-utils';
 import { applyRecurringAction, processRecurring } from '@/components/recurring/recurring-utils';
 import type { RecurringAction, RecurringLedger, RecurringContext } from '@/components/recurring/recurring-utils';
-import '@/components/generated/OverviewResponsive.css';
 import { initial, mockRules } from '@/app/prototype-seed';
 import { initialAccounts, AccountDirectory } from '@/components/accounts/account-directory';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
