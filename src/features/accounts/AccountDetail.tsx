@@ -1,3 +1,4 @@
+import { NekoMascot } from '@/shared/brand/Brand';
 import { useState, useRef, useEffect, useId } from 'react';
 import { Button } from '@/shared/ui/Controls';
 import { ArrowLeftRight, X, SlidersHorizontal, Pencil, Trash2, Ellipsis, Archive, ArchiveRestore } from 'lucide-react';

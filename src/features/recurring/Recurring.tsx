@@ -1,3 +1,4 @@
+import { NekoMascot } from '@/shared/brand/Brand';
 import React, { useState, useRef, useEffect } from 'react';
 import { Button, Input, Textarea, Checkbox, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';

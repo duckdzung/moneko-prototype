@@ -1,3 +1,4 @@
+import { historyTypes } from '@/features/transactions/transaction-presentation';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Button, Textarea, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';

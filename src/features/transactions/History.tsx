@@ -1,3 +1,4 @@
+import { historyTypes } from './transaction-presentation';
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/shared/ui/Controls';
 import { LayoutDashboard, ArrowLeftRight, Wallet, ArrowUpRight, ArrowDownLeft, ChevronRight, X, ChevronDown, Check, Search, Calendar, SlidersHorizontal } from 'lucide-react';
@@ -23,27 +24,6 @@ const emptyFilter = (): HistoryFilter => ({
   from: localDate(),
   to: localDate()
 });
-const historyTypes = [{
-  id: 'all',
-  label: 'Tất cả',
-  Icon: LayoutDashboard
-}, {
-  id: 'expense',
-  label: 'Chi tiêu',
-  Icon: ArrowUpRight
-}, {
-  id: 'income',
-  label: 'Thu nhập',
-  Icon: ArrowDownLeft
-}, {
-  id: 'transfer',
-  label: 'Chuyển khoản',
-  Icon: ArrowLeftRight
-}, {
-  id: 'adjustment',
-  label: 'Điều chỉnh',
-  Icon: Wallet
-}];
 export function History({
   rows,
   onAdd,
