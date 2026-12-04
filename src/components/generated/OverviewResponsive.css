@@ -131,3 +131,13 @@
 .mk-adjustment-result{padding-top:12px;border-top:1px solid var(--border)}
 .mk-adjustment-result strong{font-size:20px}
 .mk-adjustment-form .mk-primary:disabled{cursor:not-allowed}
+
+/* Accounts v0.1 — archived accounts and lifecycle actions. */
+.mk .mk-account-overflow-item.mk-account-destructive{color:#B24949;border-top:1px solid var(--border)}
+.mk-account-archived{padding:12px 16px}
+.mk .mk-archived-trigger{display:flex;width:100%;align-items:center;gap:8px;text-align:left;color:var(--primary);font-weight:700}
+.mk-archived-trigger span{flex:1;min-width:0}
+.mk-account-confirm-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.mk .mk-account-confirm-actions button{border:1px solid var(--border);border-radius:12px;min-height:44px;padding:10px}
+.mk .mk-account-confirm-actions .mk-delete-button{background:#B24949;color:#fff;border-color:transparent}
+.mk .mk-recurring button:disabled{opacity:.55;cursor:not-allowed}
