@@ -44,6 +44,30 @@ const importantAllow = {
     ".mk-category-group,.mk-category-child-list li { transition:none!important }"
   ]
 };
+// Legacy bridge debt ceilings; allow removal, not new generic/global rules.
+const ruleBudget = {
+  'src/components/generated/OverviewResponsive.css': 449,
+  'src/components/categories/CategoryManagement.css': 81
+};
+const broadBudget = [
+  ".mk",
+  ".mk *",
+  ".mk button",
+  ".mk button:focus-visible,.mk input:focus-visible,.mk select:focus-visible,.mk textarea:focus-visible",
+  ".mk h1,.mk h2,.mk p",
+  ".mk h1",
+  ".mk h2",
+  ".mk .active",
+  ".mk-main header p,.mk-sub,.mk small,.mk footer",
+  ".mk small",
+  ".mk footer",
+  ".mk button",
+  ".mk h2",
+  ".mk *"
+];
+const isBroad = (selector) => selector.split(',').some(part =>
+  /^\s*\.mk(?:\s+(?:button|input|select|textarea|p|h[1-6]|small|footer|\*|\.active)(?:\b|$)|\s*$)/.test(part)
+);
 // Narrow scanner for existing flat declarations and nested at-rules, not a general CSS parser.
 // Vite/Tailwind compilation and Prettier syntax/format checks complement these policy assertions.
 function declarations(css) {
@@ -94,11 +118,25 @@ test('DUC-16: legacy important rules cannot grow and new CSS is locally owned', 
       assert.ok(index >= 0, path + ': new or changed important declaration ' + signature);
       remaining.splice(index, 1);
     }
+    if (ruleBudget[path] !== undefined) {
+      const rules = declarations(source);
+      assert.ok(rules.length <= ruleBudget[path], path + ': legacy bridge rule count grew');
+      const available = path.endsWith('OverviewResponsive.css') ? [...broadBudget] : [];
+      for (const selector of rules.map(match => match[1].trim()).filter(isBroad)) {
+        const index = available.indexOf(selector);
+        assert.ok(index >= 0, path + ': new generic selector ' + selector);
+        available.splice(index, 1);
+      }
+    }
     if (legacy.has(path) || centralized.has(path)) continue;
     assert.ok(path.endsWith('.module.css'), path + ': new global stylesheet requires review');
     assert.match(source, /^\s*@layer components\s*\{/);
     assert.doesNotMatch(source, /:global\b|:root\b|#[\w-]+|!important/i, path);
     assert.doesNotMatch(source, /var\(--mk-palette-/, path + ': use semantic roles');
+    // Color-bearing longhands in modules must use semantic tokens or context values.
+    for (const match of source.matchAll(/(?:^|[;{])\s*(?:color|background-color|border(?:-(?:top|right|bottom|left))?-color|outline-color|fill|stroke)\s*:\s*([^;}]+)/gi)) {
+      assert.match(match[1].trim(), /^(?:var\(--mk-[\w-]+\)|inherit|initial|unset|revert(?:-layer)?|currentColor|transparent|none)$/i, path + ': unapproved literal color');
+    }
     for (const match of declarations(source)) {
       for (const selector of match[1].trim().split(',')) {
         assert.match(selector.trim(), /^\.[a-zA-Z_][\w-]*/, path + ': unowned selector ' + selector);

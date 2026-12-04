@@ -32,16 +32,6 @@ jobs:
         run: yarn lint
       - name: CSS policy and formatting
         run: yarn lint:css
-      # One-shot compatibility experiment; remove before merge after recording evidence.
-      - name: Stylelint compatibility spike (isolated)
-        shell: bash
-        run: |
-          spike="$RUNNER_TEMP/moneko-stylelint-spike"
-          mkdir -p "$spike"
-          npm install --prefix "$spike" --no-save --ignore-scripts --no-audit --no-fund stylelint@16.26.1
-          printf '%s\n' '{"rules":{"at-rule-no-unknown":[true,{"ignoreAtRules":["theme","source","plugin","custom-variant","apply"]}],"declaration-block-no-duplicate-properties":true}}' > "$spike/config.json"
-          "$spike/node_modules/.bin/stylelint" --version
-          "$spike/node_modules/.bin/stylelint" --config "$spike/config.json" src/index.css src/styles/tokens.css src/styles/theme.css src/components/categories/CategoryPage.module.css
       - name: Install isolated Playwright tools
         run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
       - name: Install Chromium
