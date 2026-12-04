@@ -12,6 +12,7 @@ import type { CategoryType, CategoryRecord, CategoryReference, CategoryChange } 
 import { Button, Input, Alert } from '../../shared/ui/Controls';
 import { DialogSurface } from '../../shared/ui/DialogSurface';
 import { allowDiscard } from '../../shared/business/discard';
+import { useDraftNavigation } from '../../shared/business/draft-navigation';
 import './CategoryManagement.css';
 import styles from './CategoryPage.module.css';
 
@@ -55,6 +56,7 @@ const tones = [{ id:'oat',name:'Nâu' },{ id:'green',name:'Xanh lá' },{ id:'blu
 function CategoryForm({ initial, existing, refs, onClose, onSave }: { initial: CategoryRecord; existing: boolean; refs: CategoryReference[]; onClose: () => void; onSave: (change: CategoryChange) => string }) {
   const { categories, allHistoryCats } = useContext(CategoryDirectory);
   const [draft,setDraft] = useState(initial), [error,setError] = useState('');
+  useDraftNavigation(() => ({ dirty: JSON.stringify(draft) !== JSON.stringify(initial), busy: false }));
   const locked = draft.parentId !== null || existing && categoryHasReferences(categories, initial.id, refs);
   const Icon = categoryIcons[draft.icon] ?? Tags;
   const parent = allHistoryCats.find(c => c.id === draft.parentId);
@@ -76,6 +78,7 @@ function MoveDialog({ record, onClose, onSave }: { record: CategoryRecord; onClo
   const { categories } = useContext(CategoryDirectory);
   const parents = siblings(categories, record.type, null).filter(c => c.id !== record.parentId && isCategoryActive(categories,c.id));
   const [parentId,setParentId] = useState(''),[error,setError] = useState('');
+  useDraftNavigation(() => ({ dirty: !!parentId, busy: false }));
   return <CategoryDialog title="Di chuyển danh mục" onClose={onClose}><p>Chuyển <b>{record.value}</b> sang danh mục cha khác. Giao dịch cũ giữ nguyên ID; thống kê theo nhóm mới.</p><div className="mk-category-move-options" role="group" aria-label="Danh mục cha mới">{parents.map(p => <button type="button" key={p.id} aria-pressed={parentId === p.id} className={parentId === p.id ? 'chosen' : ''} onClick={() => setParentId(p.id)}>{p.value}{parentId === p.id && <Check size={16}/>}</button>)}{!parents.length && <p>Không có danh mục cha phù hợp.</p>}</div>{error && <Alert>{error}</Alert>}<Button variant="primary" disabled={!parentId} onClick={() => { const reason=onSave({ action:'move',id:record.id,parentId }); if(reason)setError(reason); }}>Xác nhận di chuyển</Button></CategoryDialog>;
 }
 /* Each sibling list owns its DndContext; drag cannot change parent or type. */

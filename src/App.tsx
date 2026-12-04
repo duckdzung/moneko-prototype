@@ -1,24 +1,27 @@
-import { Theme } from './settings/types';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 import { PrototypeApp } from './app/PrototypeApp';
+import { NavigationGuard } from './app/NavigationGuard';
+import { RouteScreen } from './app/routes';
 
-const theme: Theme = 'light';
+const router = createBrowserRouter([{
+  path: '/',
+  element: <NavigationGuard><PrototypeApp /></NavigationGuard>,
+  children: [
+    { index: true, element: <RouteScreen screen="overview" /> },
+    { path: 'transactions', element: <RouteScreen screen="history" />, children: [
+      { index: true, element: <></> },
+      { path: 'recurring', element: <></> },
+    ] },
+    { path: 'accounts', element: <RouteScreen screen="accounts" /> },
+    { path: 'settings', element: <RouteScreen screen="settings" /> },
+    { path: 'settings/categories', element: <RouteScreen screen="categories" /> },
+    { path: 'insights', element: <RouteScreen screen="overview" /> },
+    { path: '*', element: <RouteScreen screen="notFound" /> },
+  ],
+}]);
 
 function App() {
-  function setTheme(theme: Theme) {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }
-
-  setTheme(theme);
-
-  return (
-    <>
-      <PrototypeApp />
-    </>
-  ); // %EXPORT_STATEMENT%
+  document.documentElement.classList.remove('dark');
+  return <RouterProvider router={router} />;
 }
-
 export default App;

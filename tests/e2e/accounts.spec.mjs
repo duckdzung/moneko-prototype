@@ -255,6 +255,7 @@ test('DUC-12: overflow dismiss and responsive layout', async ({ page }) => {
 async function recurring(page) {
   await nav(page, 'Giao dịch');
   await page.getByRole('button', { name: 'Định kỳ', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Giao dịch định kỳ', exact: true })).toBeVisible();
 }
 async function archive(page) {
   await menu(page, 'Lưu trữ tài khoản');
@@ -356,6 +357,7 @@ test('AC-08/10/11: archived history filter retains rows, transfer fee belongs to
 test('DUC-12: one or zero active accounts, safe empty states and restore', async ({ page }) => {
   await recurring(page);
   const active = page.locator('.mk-rule-card').filter({ has: page.locator('.mk-rule-status.active') });
+  await expect(active.first()).toBeVisible(); // Verify the seeded rules before pausing them.
   while (await active.count()) {
     await active.first().click();
     await dialog(page).getByRole('button', { name: 'Tạm dừng', exact: true }).click();

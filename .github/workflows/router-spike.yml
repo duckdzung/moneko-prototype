@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/router-spike.yml'
       - 'tests/router-spike/**'
+      - 'package.json'
+      - 'yarn.lock'
   workflow_dispatch:
 
 permissions:
