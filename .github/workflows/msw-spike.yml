@@ -39,11 +39,14 @@ jobs:
           cp package-lock.json "$GITHUB_WORKSPACE/msw-evidence/audit-package-lock.json"
           npm audit --json > "$GITHUB_WORKSPACE/msw-evidence/audit.json"
           cat "$GITHUB_WORKSPACE/msw-evidence/audit.json"
-      - name: Compile fixture and run real Node fetch through MSW
-        run: |
-          yarn tsc --skipLibCheck --strict --target ES2020 --module ESNext --moduleResolution bundler --rootDir . --outDir .msw-spike-build tests/msw-spike/main.ts
-          node tests/msw-spike/node-smoke.mjs
+      - name: Compile fixture
+        id: compile
+        run: yarn tsc --skipLibCheck --strict --target ES2020 --module ESNext --moduleResolution bundler --rootDir . --outDir .msw-spike-build tests/msw-spike/main.ts
+      - name: Node HTTP interception and lifecycle
+        run: node tests/msw-spike/node-smoke.mjs
       - name: Build isolated browser fixture with generated worker
+        id: browser-build
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           mkdir -p tests/msw-spike/public
           yarn msw init tests/msw-spike/public --save
@@ -52,11 +55,16 @@ jobs:
           yarn vite build tests/msw-spike
           test -s tests/msw-spike/dist/mockServiceWorker.js
       - name: Install isolated Playwright
+        id: playwright
+        if: ${{ !cancelled() && steps.browser-build.outcome == 'success' }}
         run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
       - name: Install Chromium
+        id: chromium
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         working-directory: tests/e2e
         run: npx playwright install --with-deps chromium
       - name: Browser HTTP interception and lifecycle
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: node tests/msw-spike/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
