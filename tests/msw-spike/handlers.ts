@@ -1,6 +1,5 @@
 // Disposable compatibility fixture. Not imported by the product.
-import { http, HttpResponse } from 'msw/http';
-import { delay } from 'msw/utils/delay';
+import { http, HttpResponse, delay } from 'msw';
 import { API_PATHS } from '../../src/api/contracts.js';
 import type { createMockLedgerStore } from '../../src/mocks/ledger-store.js';
 

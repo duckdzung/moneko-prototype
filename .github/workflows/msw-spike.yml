@@ -26,15 +26,16 @@ jobs:
       - name: Resolve candidate in disposable checkout only
         run: |
           mkdir -p msw-evidence
-          yarn add --dev --exact --ignore-scripts --non-interactive msw@3.0.8
-          node --input-type=module -e 'import fs from "node:fs"; const read=n=>JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json","utf8")); const m=read("msw"); console.log(JSON.stringify({node:process.version,msw:m.version,engines:m.engines,peerDependencies:m.peerDependencies,dependencies:m.dependencies,vite:read("vite").version,typescript:read("typescript").version},null,2)); if(m.version!=="3.0.8"||read("vite").version!=="6.2.0"||read("typescript").version!=="5.7.3")process.exit(1)' | tee msw-evidence/versions.json
+          yarn add --dev --exact --ignore-scripts --non-interactive msw@2.15.0
+          node --input-type=module -e 'import fs from "node:fs"; const read=n=>JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json","utf8")); const m=read("msw"); console.log(JSON.stringify({node:process.version,msw:m.version,engines:m.engines,peerDependencies:m.peerDependencies,dependencies:m.dependencies,vite:read("vite").version,typescript:read("typescript").version},null,2)); if(m.version!=="2.15.0"||read("vite").version!=="6.2.0"||read("typescript").version!=="5.7.3")process.exit(1)' | tee msw-evidence/versions.json
+          node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("node_modules/msw/package.json","utf8")); console.log("MSW TS peer:",m.peerDependencies?.typescript); if(m.peerDependencies?.typescript!==">= 4.8.x")process.exit(1)'
           cp package.json yarn.lock msw-evidence/
           git diff -- package.json yarn.lock > msw-evidence/lock.diff
       - name: Audit resolved candidate graph in isolation
         run: |
           mkdir -p /tmp/moneko-msw-audit
           cd /tmp/moneko-msw-audit
-          printf '%s\n' '{"private":true,"dependencies":{"msw":"3.0.8"}}' > package.json
+          printf '%s\n' '{"private":true,"dependencies":{"msw":"2.15.0"}}' > package.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           cp package-lock.json "$GITHUB_WORKSPACE/msw-evidence/audit-package-lock.json"
           npm audit --json > "$GITHUB_WORKSPACE/msw-evidence/audit.json"

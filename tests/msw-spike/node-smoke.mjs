@@ -17,7 +17,7 @@ const command=async(body,expected=200)=>{const r=await fetch(origin+'/api/v1/led
 try {
 assert.equal((await fetch(origin+'/api/v1/ledger')).status,503);
 assert.equal(hits,1);
-server.listen({onUnhandledFrame:'error'});
+server.listen({onUnhandledRequest:'error'});
 try {
   const initial=await read();
   const tx={type:'transaction.save',id:'spike-tx',draft:{kind:'expense',amount:1000,account:'cash-1',target:'',category:'e011',date:'2026-12-04',fee:0,feeCategory:'',note:'Synthetic'}};
