@@ -10,9 +10,10 @@ import type { CategoryItem, CategoryNode } from './category-directory';
 import { categoryActionReason, categoryHasReferences, categorySubtree, isCategoryActive, siblings } from './category-utils';
 import type { CategoryType, CategoryRecord, CategoryReference, CategoryChange } from './category-utils';
 import './CategoryManagement.css';
+import styles from './CategoryPage.module.css';
 
 export function SettingsEntry({ onCategories }: { onCategories: () => void }) {
-  return <section className="mk-category-page" aria-label="Cài đặt"><div className="mk-card mk-settings-card"><h2>Quản lý</h2><button type="button" className="mk-settings-entry" onClick={onCategories}><span className="mk-icon oat"><Tags size={22} aria-hidden="true" /></span><span className="mk-category-copy"><b>Danh mục</b><small>Quản lý danh mục thu nhập và chi tiêu</small></span><ChevronRight size={20} aria-hidden="true" /></button></div></section>;
+  return <section className={styles.page} aria-label="Cài đặt"><div className="mk-card mk-settings-card"><h2>Quản lý</h2><button type="button" className="mk-settings-entry" onClick={onCategories}><span className="mk-icon oat"><Tags size={22} aria-hidden="true" /></span><span className="mk-category-copy"><b>Danh mục</b><small>Quản lý danh mục thu nhập và chi tiêu</small></span><ChevronRight size={20} aria-hidden="true" /></button></div></section>;
 }
 function CategoryIcon({ item }: { item: CategoryItem }) {
   return <span className={'mk-icon ' + item.tone}><item.Icon size={20} aria-hidden="true" /></span>;
@@ -206,7 +207,7 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
   const reason=lifecycle?categoryActionReason(categories,lifecycle.record.id,lifecycle.kind,refs):'';
   const verb=lifecycle?.kind==='archive'?'Lưu trữ':lifecycle?.kind==='restore'?'Khôi phục':'Xóa';
   const affected=lifecycle?categorySubtree(categories,lifecycle.record.id).filter(c=>c.id!==lifecycle.record.id && isCategoryActive(categories,c.id)).length:0;
-  return <section className="mk-category-page" aria-label="Quản lý danh mục">
+  return <section className={styles.page} aria-label="Quản lý danh mục">
     <button type="button" className="mk-category-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true"/>Cài đặt</button>
     <div className="mk-category-type-tabs" role="group" aria-label="Loại danh mục"><button type="button" aria-pressed={type==='expense'} className={type==='expense'?'chosen':''} onClick={()=>switchType('expense')}>Chi tiêu</button><button type="button" aria-pressed={type==='income'} className={type==='income'?'chosen':''} onClick={()=>switchType('income')}>Thu nhập</button></div>
     <div className="mk-category-list-heading">
