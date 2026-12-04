@@ -1,0 +1,35 @@
+/* One responsive surface, no extra wrapper or portal during migration. */
+@layer components {
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--mk-overlay);
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: var(--mk-space-16);
+  }
+  .surface {
+    background: var(--mk-surface);
+    border-radius: var(--mk-radius-dialog);
+    padding: var(--mk-space-24);
+    width: min(var(--mk-dialog-width), 100%);
+    max-height: 90vh;
+    overflow: auto;
+    display: grid;
+    gap: var(--mk-space-12);
+  }
+  @media (max-width: 1023px) {
+    .overlay {
+      align-items: flex-end;
+      padding: 0;
+    }
+    .surface {
+      width: 100%;
+      max-width: 640px;
+      border-radius: var(--mk-radius-dialog) var(--mk-radius-dialog) 0 0;
+      padding: var(--mk-space-24) var(--mk-space-16) calc(var(--mk-space-24) + var(--mk-safe-area-bottom));
+    }
+  }
+}
