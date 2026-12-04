@@ -27,7 +27,7 @@ function CategoryMenu({ name, options }: { name: string; options: MenuOption[] }
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
   return <div className="mk-category-menu-root" ref={root} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
-    <button type="button" ref={trigger} aria-label={'Tùy chọn ' + name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Ellipsis size={22} /></button>
+    <button type="button" ref={trigger} aria-label={'Tùy chọn ' + name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Ellipsis size={20} aria-hidden="true" /></button>
     {open && <div role="menu" className="mk-category-menu" onKeyDown={e => {
       const buttons = items(), i = buttons.findIndex(x => x === document.activeElement);
       if (e.key === 'Escape') { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
@@ -118,7 +118,7 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     const i=peers.findIndex(x=>x.id===c.id);
     return <CategoryMenu name={item.value} options={[
       {label:'Chỉnh sửa',Icon:Pencil,run:()=>action(c.id,'edit')},
-      ...(c.parentId!==null?[{label:'Di chuyển',Icon:MoveRight,run:()=>action(c.id,'move')}]:[]),
+      ...(c.parentId!==null?[{label:'Di chuyển',Icon:MoveRight,run:()=>action(c.id,'move')}]:[{label:'Thêm danh mục con',Icon:Plus,run:()=>create(c.id)}]),
       {label:'Lên trên',Icon:ArrowUp,disabled:i<=0,run:()=>reorder(c.id,peers[i-1].id)},
       {label:'Xuống dưới',Icon:ArrowDown,disabled:i>=peers.length-1,run:()=>reorder(c.id,peers[i+1].id)},
       {label:'Lưu trữ',Icon:Archive,run:()=>action(c.id,'archive')},
@@ -139,10 +139,10 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
     {notice&&<p role="status" className="mk-sub">{notice}</p>}
     <div className="mk-card mk-category-tree" key={type} aria-label="Danh mục hoạt động">
       {groups.length?groups.map(group=>{
-        const children=(group.children??[]).filter(c=>!c.archived),label=children.length+' danh mục con',open=expanded.includes(group.id),id='category-children-'+group.id;
+        const children=(group.children??[]).filter(c=>!c.archived),label=children.length+' danh mục con',open=children.length>0&&expanded.includes(group.id),id='category-children-'+group.id;
         return <div className="mk-category-group" key={group.id}>
-          <div className="mk-category-row-wrap" {...drop(group.id)}>{grip(group.id)}<button type="button" className="mk-category-parent-row" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span>{open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}</button>{menu(group)}</div>
-          <ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><li key={c.id} {...drop(c.id)}>{grip(c.id)}<CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{menu(c)}</li>)}<li><button type="button" className="mk-category-add-child" onClick={()=>create(group.id)}><Plus size={16}/>Thêm danh mục con</button></li></ul>
+          <div className="mk-category-row-wrap" {...drop(group.id)}>{grip(group.id)}<div className="mk-category-parent-row"><CategoryIcon item={group}/><span className="mk-category-copy"><b>{group.value}</b><small>{label}</small></span></div><div className="mk-category-row-actions">{children.length>0?<button type="button" className="mk-category-toggle-button" aria-label={group.value+', '+label} aria-expanded={open} aria-controls={id} title={open?'Thu gọn':'Mở rộng'} onClick={()=>setExpanded(v=>open?v.filter(x=>x!==group.id):[...v,group.id])}>{open?<ChevronDown size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}</button>:null}{menu(group)}</div></div>
+          <ul id={id} className="mk-category-child-list" hidden={!open}>{children.map(c=><li key={c.id} {...drop(c.id)}>{grip(c.id)}<CategoryIcon item={c}/><span className="mk-category-copy">{c.value}</span>{menu(c)}</li>)}</ul>
         </div>;
       }):<div className="mk-category-list-empty"><Tags size={28}/><p>Chưa có danh mục hoạt động.</p></div>}
     </div>
