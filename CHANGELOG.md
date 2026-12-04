@@ -1,5 +1,24 @@
 # Moneko Prototype — Changelog
 
+## Transactions milestone — 2026-12-04 (target tag: v0.4.0)
+
+**Status:** User-approved and merged into main via [PR #3](https://github.com/duckdzung/moneko-prototype/pull/3). Release tag creation is pending; tag target is the verified merge commit `c4e5106a302c8c645014ed92e467ddd04fb2be6f`.
+
+### Added
+- Stable transaction IDs for seeded, manual, adjustment and recurring-generated rows; preserve ID on edit, new ID on duplicate, ID-based mutations and row keys.
+- Shared pure transaction validation, business date (Asia/Ho_Chi_Minh), fee-aware filters, ledger safety and identity helpers.
+- Duplicate Income/Expense/Transfer from archived accounts with explicit active replacement; original remains read-only for edit/delete; no Adjustment duplicate.
+- Default account from last successful manual save; Recent Categories from successful manual Create/Duplicate only, active distinct top 3 per type.
+- Transaction dialog keyboard focus, focus trap, dirty confirmation and duplicate-submit protection; preserve existing design and accounting rules.
+
+### Verification
+- User approved review and merge.
+- [Final CI](https://github.com/duckdzung/moneko-prototype/actions/runs/47299149100): 43/43 unit, 64/64 Chromium E2E (32 desktop, 32 mobile), build and strict lint passed; reviewed head `9e90d834a9f91454169eb5c7c6750fb26e077a7e`.
+- GitHub comparison confirms zero file differences between reviewed head and merge commit; 79 existing regression tests retained, 28 new tests. No new dependencies or changes to Accounts/Categories domain helpers or visual CSS.
+
+### Remaining scope
+Prototype only: local state, no production persistence, sync, scheduler, durable idempotency or backend conflict/retry certification. DUC-7 AC-12 live Budget/Report integration deferred to DUC-9/10. Chromium mobile emulation is not real-device or cross-browser certification. DUC-7 production stays Backlog; DUC-12 overall UX stays In Progress.
+
 ## Categories milestone — 2026-12-04 (target tag: v0.3.0)
 
 **Status:** User-approved and merged into main via [PR #2](https://github.com/duckdzung/moneko-prototype/pull/2). Release tag creation is pending; tag target is the verified merge commit `1bc798874b84eb226836ed37e5aa5d5d440362ae`.
