@@ -21,7 +21,6 @@ const router = createBrowserRouter([{
 }]);
 
 function App() {
-  document.documentElement.classList.remove('dark');
   return <RouterProvider router={router} />;
 }
 export default App;

@@ -1,7 +1,15 @@
 /* Oat & Cocoa — DUC-12 Design System v0.1, implemented DUC-15.
  * Light-only product tokens. Primitive colors are private; consume semantic roles.
- * Legacy export theme is isolated by the mk prefix until DUC-16. */
+ * Product uses semantic roles; light reset compatibility values are explicitly named. */
 :root {
+  /* Preserve the pre-migration light document reset, not a second product theme. */
+  --mk-reset-background: oklch(1 0 0);
+  --mk-reset-foreground: oklch(0.145 0 0);
+  --mk-reset-border: oklch(0.922 0 0);
+  --mk-reset-ring: oklch(0.708 0 0);
+  --mk-image-fallback-background: #f9fafb;
+  --mk-image-fallback-border: #e5e7eb;
+
   --mk-palette-cocoa: #80604B;
   --mk-palette-cocoa-hover: #694C39;
   --mk-palette-cocoa-pressed: #59402F;
