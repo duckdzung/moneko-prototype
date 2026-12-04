@@ -28,6 +28,11 @@ try {
   assert.deepEqual(await read(),created.data);
   await command(tx,409);
   await command({type:'unknown'},400);
+  for(const [contentType,body] of [['application/json','{invalid'],['text/plain',JSON.stringify(tx)],['application/json',JSON.stringify({...tx,draft:{...tx.draft,note:'x'.repeat(262144)}})]]){
+    const response=await fetch(origin+'/api/v1/ledger/commands',{method:'POST',headers:{'content-type':contentType},body});
+    assert.equal(response.status,400);assert.equal((await response.json()).error.code,'INVALID_BODY');
+    assert.deepEqual(await read(),created.data);
+  }
   await command({type:'transaction.delete',id:'absent'},404);
   await command({...tx,id:'spike-invalid',draft:{...tx.draft,category:'i011'}},422);
   assert.deepEqual(await read(),created.data);
