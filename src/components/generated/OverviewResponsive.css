@@ -82,9 +82,16 @@
 
 /* Accounts v0.1 — Add/Edit and accessible icon/color choices. */
 .mk-account-list-actions{display:flex;justify-content:flex-end}
-.mk-account-options{display:grid;gap:4px}
-.mk .mk-account-options-trigger,.mk .mk-account-edit-option{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:8px 12px}
-.mk .mk-account-options-trigger:hover,.mk .mk-account-edit-option:hover{background:var(--bg)}
+.mk-account-detail-header{position:relative;z-index:2;flex-shrink:0}
+.mk-account-detail-header h2{min-width:0;overflow-wrap:anywhere}
+.mk-account-header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.mk-account-overflow{position:relative}
+.mk .mk-account-overflow-trigger,.mk .mk-account-detail-close{display:flex;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;padding:0;border-radius:8px;color:var(--primary)}
+.mk .mk-account-overflow-trigger:hover,.mk .mk-account-overflow-trigger[aria-expanded=true],.mk .mk-account-detail-close:hover{background:var(--bg)}
+.mk-account-overflow-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:3;width:224px;max-width:calc(100vw - 80px);padding:4px;border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:0 8px 24px #42332922}
+.mk .mk-account-overflow-item{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:8px 12px;border-radius:8px;color:var(--ink);font-size:14px;text-align:left;white-space:normal}
+.mk .mk-account-overflow-item:hover,.mk .mk-account-overflow-item:focus-visible{background:var(--bg)}
+.mk-account-overflow-item svg{flex-shrink:0}
 .mk-account-form-preview{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg);border-radius:12px}
 .mk-account-form-preview>div{min-width:0;overflow-wrap:anywhere}
 .mk-account-form .mk-section>button{min-width:44px;justify-content:center}
