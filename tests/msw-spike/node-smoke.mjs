@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { setupServer } from 'msw/node';
+import { runTypedChecks } from '../../.msw-spike-build/tests/msw-spike/typed-checks.js';
 import { makeHandlers } from '../../.msw-spike-build/tests/msw-spike/handlers.js';
 import { createMockLedgerStore } from '../../.msw-spike-build/src/mocks/ledger-store.js';
 
@@ -37,6 +38,9 @@ try {
   await assert.rejects(fetch(origin+'/spike/slow',{signal:abort.signal}));
   await assert.rejects(fetch(origin+'/api/v1/unexpected'));
   store.reset();assert.deepEqual(await read(),initial);
+  assert.equal(await runTypedChecks(origin),'Typed HTTP passed');
+  store.reset();assert.deepEqual(await read(),initial);
+  console.log('Node typed HTTP passed: actual client, ambiguous write reconciliation, abort, typed errors and idempotent recurring sync');
   assert.equal(hits,1,'Unexpected request reached underlying loopback server');
   console.log('Node spike passed: intercept, mutation, 400/404/409/422/500, network failure, timeout/abort, strict unknown route, reset');
 }finally {server.close();}

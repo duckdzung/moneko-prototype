@@ -1,4 +1,4 @@
-import type { AccountDraft, CategoryCommand, CategoryDto, LedgerCommand, RuleCommand, RuleInput, TransactionInput } from './contracts.js';
+import type { AccountDto, ApiError, LedgerSnapshot, TransactionDto, RuleDto, CommandResult, AccountDraft, CategoryCommand, CategoryDto, LedgerCommand, RuleCommand, RuleInput, TransactionInput } from './contracts.js';
 import { validDate } from '../components/transactions/transaction-utils.js';
 
 // The transport boundary receives decoded JSON. Check own fields and exact shapes,
@@ -61,4 +61,41 @@ export function isLedgerCommand(x: unknown): x is LedgerCommand {
     case 'recurring.sync': return keys(x,['type']);
     default: return false;
   }
+}
+
+const accountDto = (x: unknown): x is AccountDto => {
+  if (!object(x) || !keys(x,['id','serial','label','type','openingBalance','icon','tone','note'],['archived']) ||
+      !id(x.id) || !positive(x.serial) || (x.archived !== undefined && typeof x.archived !== 'boolean')) return false;
+  const {id: _id, serial: _serial, archived: _archived, ...draft}=x;
+  return account(draft);
+};
+const optionalString = (x: unknown) => x === undefined || str(x);
+const txDto = (x: unknown): x is TransactionDto => object(x) &&
+  keys(x,['id','name','kind','account','amount','date','icon'],['note','categoryId','source','target','fee','feeCategoryId']) &&
+  id(x.id) && str(x.name) && one(x.kind,['expense','income','transfer','adjustment']) && id(x.account) && int(x.amount) && x.amount!==0 &&
+  (x.kind==='expense' ? x.amount<0 : x.kind==='adjustment' || x.amount>0) && date(x.date) &&
+  one(x.icon,[...categoryIcons,'ArrowLeftRight','SlidersHorizontal']) && optionalString(x.note) &&
+  optId(x.categoryId) && optId(x.source) && optId(x.target) && (x.fee===undefined || nonnegative(x.fee)) && optId(x.feeCategoryId);
+const ruleDto = (x: unknown): x is RuleDto => {
+  if(!object(x) || !one(x.status,['active','paused','ended']) || !(x.next==='' || date(x.next)) ||
+     !Array.isArray(x.generated) || !x.generated.every(g=>object(g)&&keys(g,['date','transactionId'])&&date(g.date)&&id(g.transactionId)))return false;
+  const {status:_status,next:_next,generated:_generated,...input}=x;
+  return rule(input);
+};
+const arrayOf = (x: unknown, check: (value: unknown)=>boolean) => Array.isArray(x)&&x.every(check);
+export function isLedgerSnapshot(x: unknown): x is LedgerSnapshot {
+  if(!object(x)||!keys(x,['version','revision','businessDay','accounts','categories','transactions','rules','recurringErrors','balances','totals']))return false;
+  return x.version==='v1' && nonnegative(x.revision) && date(x.businessDay) &&
+    arrayOf(x.accounts,accountDto) && arrayOf(x.categories,category) && arrayOf(x.transactions,txDto) && arrayOf(x.rules,ruleDto) &&
+    arrayOf(x.recurringErrors,e=>object(e)&&keys(e,['id','message'])&&id(e.id)&&str(e.message)) &&
+    object(x.balances)&&Object.entries(x.balances).every(([k,n])=>id(k)&&int(n)) &&
+    object(x.totals)&&keys(x.totals,['income','expense'])&&nonnegative(x.totals.income)&&nonnegative(x.totals.expense);
+}
+export function isApiError(x: unknown): x is ApiError {
+  return object(x)&&keys(x,['code','message'],['fieldErrors'])&&one(x.code,['INVALID_BODY','VALIDATION_FAILED','NOT_FOUND','CONFLICT'])&&
+    str(x.message)&&!!x.message.trim()&&(x.fieldErrors===undefined||object(x.fieldErrors)&&Object.entries(x.fieldErrors).every(([k,m])=>id(k)&&str(m)));
+}
+export function isCommandResult(x: unknown): x is CommandResult {
+  return object(x)&&(x.ok===true ? keys(x,['ok','data'],['accountId'])&&isLedgerSnapshot(x.data)&&optId(x.accountId) :
+    x.ok===false && keys(x,['ok','error'])&&isApiError(x.error));
 }

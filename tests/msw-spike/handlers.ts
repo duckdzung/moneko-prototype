@@ -11,6 +11,8 @@ export function makeHandlers(origin: string, store: ReturnType<typeof createMock
       let body: unknown;
       try {body=await request.json();} catch {body=null;}
       const result=store.execute(body);
+      // Synthetic scenario: a committed write whose reply arrives after the client deadline.
+      if (body && typeof body === 'object' && 'id' in body && body.id === 'spike-delayed-write') await delay(600);
       return HttpResponse.json(result,{status:result.ok?200:status[result.error.code]});
     }),
     http.get(origin+'/spike/slow',async()=>{await delay(250);return HttpResponse.json({ok:true});}),

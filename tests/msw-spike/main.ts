@@ -1,4 +1,6 @@
 import { setupWorker } from 'msw/browser';
+import { createApiClient } from '../../src/api/client.js';
+import { runTypedChecks } from './typed-checks.js';
 import { makeHandlers } from './handlers.js';
 import { createMockLedgerStore } from '../../src/mocks/ledger-store.js';
 
@@ -9,9 +11,14 @@ async function boot(){
   const store=createMockLedgerStore(()=>Date.parse('2026-12-04T05:00:00Z'));
   const worker=setupWorker(...makeHandlers(location.origin,store));
   await worker.start({onUnhandledRequest:'error',serviceWorker:{url:'/mockServiceWorker.js'}});
-  const initial=await fetch('/api/v1/ledger');
-  if(!initial.ok || (await initial.json()).version!=='v1')throw Error('First request failed');
+  const initial=await createApiClient({origin:location.origin}).read();
+  if(initial.version!=='v1')throw Error('First typed request failed');
   status.textContent='Mock ready';
+  document.getElementById('typed')!.addEventListener('click',async()=>{
+    const output=document.getElementById('typed-result')!;
+    try {output.textContent=await runTypedChecks(location.origin);}
+    catch(error){output.textContent='Typed HTTP failed: '+String(error);throw error;}
+  },{once:true});
   document.getElementById('stop')!.addEventListener('click',async()=>{
     await worker.stop();status.textContent='Mock stopped';
   },{once:true});

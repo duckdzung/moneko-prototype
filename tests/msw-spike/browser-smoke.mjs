@@ -35,6 +35,9 @@ try{
     return {before:before.balances['cash-1'],after:after.balances['cash-1'],status:response.status,ok:data.ok,duplicate:duplicate.status,timeout};
   });
   assert.equal(result.status,200);assert.equal(result.ok,true);assert.equal(result.after,result.before-1000);assert.equal(result.duplicate,409);assert.equal(result.timeout,true);
+  await page.getByRole('button',{name:'Run typed HTTP'}).click();
+  await page.getByText('Typed HTTP passed',{exact:true}).waitFor({timeout:15000});
+  console.log('Browser typed HTTP passed: actual client, ambiguous write reconciliation, abort, typed errors and idempotent recurring sync');
   await page.getByRole('button',{name:'Stop mocking'}).click();
   await page.getByRole('heading',{name:'Mock stopped'}).waitFor();
   assert.equal(await nonMock(),false);
