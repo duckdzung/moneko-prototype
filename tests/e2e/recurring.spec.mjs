@@ -199,11 +199,14 @@ test('DUC-8: atomic batch failure retains cursor and retry notice, delete invali
   await error.getByRole('button',{name:'Thử lại',exact:true}).click();
   await expect(error).toBeVisible();
   await openRule(page,'Y tế',Number.MAX_SAFE_INTEGER-1);
-  await expect(dialog(page).getByText('05/12/2026',{exact:true})).toBeVisible();
+  const nextDue=dialog(page).locator('dt').filter({hasText:/^Kỳ tiếp theo$/}).locator('xpath=following-sibling::dd[1]');
+  await expect(nextDue).toHaveText('05/12/2026');
   await expect(dialog(page).locator('.mk-occurrence-link')).toHaveCount(0);
   await dialog(page).getByRole('button',{name:'Tạm dừng',exact:true}).click();
   await expect(dialog(page).getByRole('alert')).toBeVisible();
   await expect(dialog(page).locator('.mk-rule-status')).toHaveText('Đang hoạt động');
+  await expect(nextDue).toHaveText('05/12/2026');
+  await expect(dialog(page).locator('.mk-occurrence-link')).toHaveCount(0);
   await dialog(page).getByRole('button',{name:'Xóa quy tắc',exact:true}).click();
   await dialog(page).getByRole('button',{name:'Xác nhận xóa',exact:true}).click();
   await expect(error).toHaveCount(0);await count(page,'QA exposure',0);
