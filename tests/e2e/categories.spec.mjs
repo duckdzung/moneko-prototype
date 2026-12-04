@@ -146,21 +146,47 @@ test('AC-02/03/04/07/09: add parent/child, duplicate, edit, type guard and delet
   await confirmAction(page,'QA Group','Xóa');
   await expect(page.locator('.mk-category-tree').getByText('QA Group',{exact:true})).toHaveCount(0);
 });
+
+async function dragCategory(page,testInfo,source,target) {
+  await source.scrollIntoViewIfNeeded();
+  const a=await source.boundingBox(),b=await target.boundingBox();
+  const x=a.x+a.width/2,y=a.y+a.height/2,toY=b.y+b.height/2;
+  if(testInfo.project.name==='mobile'){
+    const session=await page.context().newCDPSession(page);
+    try {
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+      for(let i=1;i<=12;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(toY-y)*i/12}]});
+      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }finally{await session.detach();}
+  }else{
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x,y+(toY>y?8:-8),{steps:2});
+    await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+    await page.mouse.move(x,toY,{steps:12});
+    await page.mouse.up();
+  }
+  await expect(page.locator('.mk-category-dragging')).toHaveCount(0);
+}
+async function reorderMenu(page,name,direction){
+  await page.getByRole('button',{name:'Sắp xếp '+name,exact:true}).click();
+  await page.getByRole('menuitem',{name:direction,exact:true}).click();
+}
+
 test('AC-03/08: sibling ordering, move category and live history path',async({page},testInfo)=>{
   await page.clock.setFixedTime(new Date('2026-12-04T05:00:00Z'));
   await openCategories(page);
   await expand(page,'Ăn uống');
   await page.getByRole('button',{name:'Sắp xếp',exact:true}).click();
-  await page.getByRole('button',{name:'Đưa Đồ uống lên trên'}).click();
+  await reorderMenu(page,'Đồ uống','Lên trên');
   const childNames=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})}).locator('.mk-category-child-list li .mk-category-copy');
   await expect(childNames).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
-  if(testInfo.project.name==='desktop') {
-    const group=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
-    const source=group.locator('li').filter({hasText:'Bữa ăn'}).locator('.mk-category-grip');
-    const target=group.locator('li').filter({hasText:'Đồ uống'});
-    await source.dragTo(target);
-    await expect(childNames).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
-  }
+  const group=page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
+  const source=group.locator('li').filter({hasText:'Bữa ăn'}).locator('.mk-category-grip');
+  const target=group.locator('li').filter({hasText:'Đồ uống'});
+  await dragCategory(page,testInfo,source,target);
+  await expect(childNames).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
   await page.getByRole('button',{name:'Xong',exact:true}).click();
   await action(page,'Bữa ăn','Di chuyển');
   await dialog(page).getByRole('button',{name:'Sinh hoạt',exact:true}).click();
@@ -403,7 +429,7 @@ test('DUC-12: independent category row actions, aligned targets, zero-child add 
   await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
 });
 
-test('DUC-12: reorder mode only shows drag and arrow controls, preserves order and exits on tab switch',async({page},testInfo)=>{
+test('DUC-12: reorder mode shows trailing drag handle and fallback menu, preserves order and exits on tab switch',async({page},testInfo)=>{
   await openCategories(page);
   const tree=page.locator('.mk-category-tree');
   await expect(tree.locator('.mk-category-grip')).toHaveCount(0);
@@ -413,19 +439,18 @@ test('DUC-12: reorder mode only shows drag and arrow controls, preserves order a
   await expect(tree.locator('.mk-category-grip').filter({visible:true}).first()).toBeVisible();
   await expect(tree.getByRole('button',{name:/^Tùy chọn /})).toHaveCount(0);
   await expect(page.getByRole('button',{name:/Danh mục đã lưu trữ/})).toHaveCount(0);
-  await expect(tree.getByRole('button',{name:'Đưa Ăn uống lên trên'})).toBeDisabled();
-  await expect(tree.getByRole('button',{name:'Đưa Bữa ăn lên trên'})).toBeDisabled();
-  await tree.getByRole('button',{name:'Đưa Ăn uống xuống dưới'}).focus();
+  const handle=tree.getByRole('button',{name:'Sắp xếp Ăn uống',exact:true});
+  await handle.focus();
   await page.keyboard.press('Enter');
+  await expect(tree.getByRole('menuitem',{name:'Lên trên',exact:true})).toBeDisabled();
+  await tree.getByRole('menuitem',{name:'Xuống dưới',exact:true}).click();
+  await expect(tree.getByRole('menu')).toHaveCount(0);
   await expect(tree.locator('.mk-category-parent-row b').first()).toHaveText('Sinh hoạt');
   await tree.getByRole('button',{name:'Đưa Đồ uống lên trên'}).click();
   const food=tree.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
   await expect(food.locator('.mk-category-child-list .mk-category-copy')).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
-  if(testInfo.project.name==='desktop'){
-    const root=tree.locator('.mk-category-row-wrap').filter({hasText:'Ăn uống'});
-    await root.locator('.mk-category-grip').dragTo(tree.locator('.mk-category-row-wrap').filter({hasText:'Sinh hoạt'}));
-    await expect(tree.locator('.mk-category-parent-row b').first()).toHaveText('Ăn uống');
-  }
+  await dragCategory(page,testInfo,handle,tree.locator('.mk-category-row-wrap').filter({hasText:'Sinh hoạt'}));
+  await expect(tree.locator('.mk-category-parent-row b').first()).toHaveText('Ăn uống');
   await page.setViewportSize({width:320,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Xong',exact:true}).click();
@@ -470,11 +495,42 @@ test('DUC-12: compact category toolbar groups Add and Reorder, responsive label,
   await expect(heading.getByRole('heading',{name:'Sắp xếp danh mục',exact:true})).toBeVisible();
   await expect(add).toHaveCount(0);
   await expect(sort).toHaveCount(0);
-  await expect(page.getByText('Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Giữ và kéo biểu tượng để sắp xếp. Nhấn biểu tượng để xem thao tác lên/xuống.',{exact:true})).toBeVisible();
   await toolbar.getByRole('button',{name:'Xong',exact:true}).click();
   await expect(heading.getByRole('heading',{name:'Danh mục hoạt động',exact:true})).toBeVisible();
   await expect(sort).toBeVisible();
   await add.click();
   await expect(dialog(page)).toHaveAccessibleName('Thêm danh mục');
   await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
+});
+
+test('DUC-12: dnd keyboard pickup/drop and Escape cancellation stay within siblings',async({page})=>{
+  await openCategories(page);
+  await expand(page,'Ăn uống');
+  await page.getByRole('button',{name:'Sắp xếp',exact:true}).click();
+  const tree=page.locator('.mk-category-tree');
+  const food=tree.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'Ăn uống, 3 danh mục con'})});
+  const names=food.locator('.mk-category-child-list .mk-category-copy');
+  const meal=food.getByRole('button',{name:'Sắp xếp Bữa ăn',exact:true});
+  await expect(meal).toHaveAttribute('aria-haspopup','menu');
+  const a=await meal.boundingBox(),row=await food.locator('li').filter({hasText:'Bữa ăn'}).boundingBox();
+  expect(a.width).toBeGreaterThanOrEqual(44);
+  expect(a.height).toBeGreaterThanOrEqual(44);
+  expect(a.x+a.width).toBeGreaterThan(row.x+row.width-12);
+  await meal.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mk-category-dragging')).toHaveCount(0);
+  await expect(names).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
+  await meal.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.mk-category-dragging')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
+  await expect(tree.getByRole('menu')).toHaveCount(0);
+  await page.getByRole('button',{name:'Xong',exact:true}).click();
+  await expect(names).toHaveText(['Đồ uống','Bữa ăn','Ăn vặt']);
 });
