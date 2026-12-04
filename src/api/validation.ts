@@ -21,10 +21,12 @@ const tone=z.enum(['green','blue','oat','amber','pink','neutral']);
 const accountIcons = ['Banknote','Landmark','Smartphone','Wallet','CreditCard','Coins','Briefcase','Gift','TrendingUp','House'] as const;
 const categoryIcons = ['Utensils','Coffee','Cookie','House','Zap','Wifi','Car','Fuel','ParkingSquare','ShoppingBag','Shirt','Package','Laptop','HeartPulse','Dumbbell','BookOpen','GraduationCap','Gamepad2','Plane','Calendar','User','Users','Gift','PawPrint','Wallet','CreditCard','Briefcase','TrendingUp','Coins','Banknote'] as const;
 const accountDraftSchema=z.strictObject({label:z.string().max(80).refine(value=>!!value.trim()),type:z.enum(['cash','bank','ewallet']),openingBalance:int,icon:z.enum(accountIcons),tone,note:z.string()});
+// Reuse the same label and integer-money constraints for local account form input.
+export const accountFormSchema=accountDraftSchema.pick({label:true,openingBalance:true});
 const accountSchema=accountDraftSchema.extend({id,serial:positive,archived:z.boolean().optional()});
 const categorySchema=z.strictObject({id,type:z.enum(['income','expense']),parentId:id.nullable(),value:z.string(),icon:z.enum(categoryIcons),tone,order:int,archived:z.boolean()});
 const transactionFields={kind:z.enum(['income','expense','transfer']),amount:positive,account:id,target:ref,category:ref,fee:nonnegative,feeCategory:ref,note:z.string()};
-const transactionSchema=z.strictObject({...transactionFields,date});
+export const transactionInputSchema=z.strictObject({...transactionFields,date});
 const ruleSchema=z.strictObject({...transactionFields,id,interval:positive,unit:z.enum(['day','week','month','year']),start:date,end:optionalDate});
 const categoryChangeSchema=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('save'),record:categorySchema}),
@@ -41,7 +43,7 @@ export const ledgerCommandSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('account.save'),id:id.optional(),draft:accountDraftSchema}),
   z.strictObject({type:z.literal('account.action'),id,action:z.enum(['archive','restore','delete'])}),
   z.strictObject({type:z.literal('category.change'),change:categoryChangeSchema}),
-  z.strictObject({type:z.literal('transaction.save'),id,originalId:id.optional(),draft:transactionSchema}),
+  z.strictObject({type:z.literal('transaction.save'),id,originalId:id.optional(),draft:transactionInputSchema}),
   z.strictObject({type:z.literal('transaction.delete'),id}),
   z.strictObject({type:z.literal('adjustment.save'),id,originalId:id.optional(),account:id,delta:int.refine(value=>value!==0),note:z.string()}),
   z.strictObject({type:z.literal('rule.action'),action:ruleActionSchema}),
