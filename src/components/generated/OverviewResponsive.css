@@ -46,3 +46,36 @@
 @media(max-width:1023px){.mk-detail-overlay{align-items:flex-end;justify-content:center}.mk-detail-panel{width:100%;max-width:640px;height:auto;max-height:90dvh;border-radius:24px 24px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));gap:16px}}
 
 .mk-history-main .mk-recurring{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}.mk-recurring-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.mk-recurring-top h2{font-size:18px;margin:0}.mk-recurring-top small{color:#756559}.mk-recurring-top .mk-primary{display:flex;align-items:center;gap:6px;padding:8px 16px}.mk-recurring-tabs,.mk-cycle-units{display:flex;gap:6px;overflow-x:auto}.mk .mk-recurring-tabs button,.mk .mk-cycle-units button{border:1px solid #DED5CB;border-radius:8px;padding:8px 12px;white-space:nowrap;font-size:13px}.mk .mk-recurring-tabs button.chosen,.mk .mk-cycle-units button.chosen{background:#EDE1D3;border-color:#80604B;color:#694C39}.mk-recurring-scroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px 4px 2px 0;scrollbar-width:thin;scrollbar-color:#D8C1AA transparent}.mk .mk-rule-card{display:block;width:100%;flex-shrink:0;text-align:left;padding:14px 16px;background:white;border:1px solid #DED5CB;border-radius:16px}.mk .mk-rule-card:hover{border-color:#80604B}.mk-rule-top{display:flex;align-items:center;gap:10px}.mk-rule-top>div{flex:1;min-width:0}.mk-rule-top small{display:block;color:#756559;font-size:12px;overflow-wrap:anywhere}.mk-rule-top strong{text-align:right;max-width:45%;overflow-wrap:anywhere}.mk-rule-bottom{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #DED5CB}.mk-rule-bottom small{flex:1;text-align:right;color:#756559}.mk-rule-status{font-size:12px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block;white-space:nowrap}.mk-rule-status.active{background:#E8F3EA;color:#26794F}.mk-rule-status.paused{background:#FCF0D9;color:#946018}.mk-rule-status.ended{background:#F0EBE5;color:#756559}.mk-recurring-schedule{padding:14px;background:#F8F4ED;border-radius:12px;display:flex;flex-direction:column;gap:12px}.mk-recurring-schedule h3{display:flex;gap:8px;align-items:center;margin:0;font-size:16px}.mk-cycle{display:flex;align-items:center;gap:12px}.mk-cycle label{flex:1}.mk-cycle-text{color:#756559;padding-top:16px}.mk-backfill{max-height:240px;overflow:auto;display:grid;gap:8px}.mk-backfill label{display:flex;align-items:center;gap:8px}.mk .mk-backfill input{width:20px;min-height:20px}.mk-recurring-form .mk-amount-field input{min-width:0}.mk-recurring-form h3{font-size:16px}@media(max-width:767px){.mk-recurring-top h2{font-size:16px}.mk .mk-rule-card{padding:12px}.mk-rule-bottom{gap:5px}.mk-recurring-tabs button{min-height:44px}}@media(max-height:650px){.mk-recurring-scroll{max-height:50dvh;min-height:180px}}
+
+/* Accounts v0.1 — group list and responsive account detail. */
+.mk-accounts{display:grid;gap:24px;max-width:960px;margin:0 auto}
+.mk-accounts-total{display:flex;align-items:center;gap:16px;border-radius:16px;background:#EDE1D3;padding:24px;min-width:0}
+.mk-accounts-total strong{font-size:32px;line-height:1.25;font-weight:800;overflow-wrap:anywhere}
+.mk-accounts-total .mk-eyebrow>svg{margin-left:0}
+.mk-account-groups{display:grid;gap:16px}
+.mk-account-group{padding:16px 24px}
+.mk-account-group-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.mk-account-group-heading h2{font-size:16px;line-height:24px}
+.mk-account-group-heading>div{min-width:0}
+.mk-account-group-heading>strong{font-size:14px;text-align:right;overflow-wrap:anywhere;max-width:52%}
+.mk .mk-account-row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;padding:12px 0;border-bottom:1px solid var(--border)}
+.mk .mk-account-row:last-child{border-bottom:0;padding-bottom:4px}
+.mk .mk-account-row:hover{background:var(--bg)}
+.mk .mk-account-row:focus-visible{outline-offset:-2px}
+.mk-account-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.mk-account-row>strong{max-width:48%;text-align:right;overflow-wrap:anywhere}
+.mk-account-chevron{flex-shrink:0;color:var(--muted)}
+.mk-account-hero h3{font-size:18px;font-weight:700;margin:0;text-align:center;overflow-wrap:anywhere;max-width:100%}
+.mk-account-hero small{margin-top:0}
+.mk-account-detail .mk-section>button{min-width:44px;justify-content:center}
+.mk-account-detail .mk-message{margin:0}
+.mk-account-history{display:grid;gap:12px}
+.mk-account-history .mk-section h2{font-size:16px;line-height:24px}
+.mk-account-history .mk-section small{white-space:nowrap}
+.mk-account-history-day>h3{margin:0;padding:8px 0 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.mk-account-history-day .mk-row{min-height:56px;padding:8px 0}
+.mk-account-history-day .mk-row-money{max-width:46%;overflow-wrap:anywhere}
+.mk-account-history-day .mk-row-money b{white-space:normal}
+.mk-account-history .mk-history-empty{padding:20px 8px}
+@media(max-width:1023px){.mk-accounts{gap:16px}.mk-accounts-total{padding:16px}.mk-account-group{padding:12px 16px}}
+@media(max-width:767px){.mk-accounts-total strong{font-size:clamp(22px,6vw,28px)}.mk-account-group-heading{gap:8px}.mk .mk-account-row{gap:8px}.mk-account-row>strong{font-size:13px}.mk-account-chevron{width:16px}.mk-account-history .mk-section{flex-wrap:wrap}}
