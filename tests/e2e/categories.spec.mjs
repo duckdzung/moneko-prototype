@@ -96,8 +96,7 @@ async function addRoot(page,name) {
   await expect(dialog(page)).toHaveCount(0);
 }
 async function addChild(page,parent,name) {
-  await expand(page,parent);
-  await page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:new RegExp('^'+parent+', \\d+ danh mục con$')})}).getByRole('button',{name:'Thêm danh mục con'}).click();
+  await action(page,parent,'Thêm danh mục con');
   await dialog(page).getByLabel('Tên danh mục').fill(name);
   await dialog(page).getByRole('button',{name:'Tạo danh mục',exact:true}).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -120,7 +119,7 @@ test('AC-02/03/04/07/09: add parent/child, duplicate, edit, type guard and delet
   await openCategories(page);
   await addRoot(page,'QA Group');
   await addChild(page,'QA Group','QA Child');
-  await page.locator('.mk-category-group').filter({has:page.getByRole('button',{name:'QA Group, 1 danh mục con'})}).getByRole('button',{name:'Thêm danh mục con'}).click();
+  await action(page,'QA Group','Thêm danh mục con');
   await dialog(page).getByLabel('Tên danh mục').fill(' qa child ');
   await dialog(page).getByRole('button',{name:'Tạo danh mục'}).click();
   await expect(dialog(page).getByRole('alert')).toContainText('Tên danh mục đã tồn tại');
@@ -355,4 +354,46 @@ test('AC-12: historical archived fee can be retained or changed without duplicat
   await dialog(page).getByLabel('Phí chuyển tiền (không bắt buộc)').fill('100');
   await expect(dialog(page).getByText('Danh mục phí: Chi tiêu khác / Khác',{exact:true})).toBeVisible();
   await closeDirty(page);
+});
+
+test('DUC-12: independent category row actions, aligned targets, zero-child add via menu',async({page})=>{
+  await openCategories(page);
+  const row=page.locator('.mk-category-row-wrap').filter({hasText:'Ăn uống'});
+  const toggle=row.getByRole('button',{name:'Ăn uống, 3 danh mục con'});
+  const overflow=row.getByRole('button',{name:'Tùy chọn Ăn uống'});
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    const a=await toggle.boundingBox(),b=await overflow.boundingBox();
+    expect(a.width).toBeGreaterThanOrEqual(44);
+    expect(a.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.x-a.x-a.width-4)).toBeLessThanOrEqual(1);
+    expect(await toggle.locator('svg').getAttribute('width')).toBe('20');
+    expect(await overflow.locator('svg').getAttribute('width')).toBe('20');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await overflow.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(row.getByRole('menuitem',{name:'Thêm danh mục con'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(overflow).toBeFocused();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(overflow).toHaveAttribute('aria-expanded','false');
+  await addRoot(page,'QA Empty');
+  const empty=page.locator('.mk-category-row-wrap').filter({hasText:'QA Empty'});
+  await expect(empty.locator('.mk-category-toggle-button')).toHaveCount(0);
+  await action(page,'QA Empty','Thêm danh mục con');
+  await dialog(page).getByLabel('Tên danh mục').fill('QA First Child');
+  await dialog(page).getByRole('button',{name:'Tạo danh mục'}).click();
+  await expect(empty.getByRole('button',{name:'QA Empty, 1 danh mục con'})).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('.mk-category-child-list').getByText('QA First Child',{exact:true})).toBeVisible();
+  await action(page,'QA First Child','Lưu trữ');
+  await dialog(page).getByRole('button',{name:'Lưu trữ',exact:true}).click();
+  await expect(empty.locator('.mk-category-toggle-button')).toHaveCount(0);
+  await action(page,'QA Empty','Thêm danh mục con');
+  await expect(dialog(page)).toHaveAccessibleName('Thêm danh mục');
+  await dialog(page).getByRole('button',{name:'Đóng',exact:true}).click();
 });
