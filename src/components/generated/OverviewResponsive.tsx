@@ -181,6 +181,7 @@ function MonekoSelect({
     trigger.current?.focus();
   };
   const show = () => {
+    if (!options.length) return;
     setActive(Math.max(0, options.findIndex(o => o.value === value)));
     setOpen(true);
   };
@@ -201,14 +202,14 @@ function MonekoSelect({
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
   }}>
  <span id={id + '-label'} className="mk-select-label">{label}</span>
- <button ref={trigger} type="button" role="combobox" aria-labelledby={id + '-label'} aria-expanded={open} aria-controls={id + '-list'} aria-haspopup="listbox" aria-activedescendant={open ? id + '-' + active : undefined} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()} onKeyDown={e => {
+ <button ref={trigger} type="button" disabled={!options.length} role="combobox" aria-labelledby={id + '-label'} aria-expanded={open && options.length > 0} aria-controls={open && options.length ? id + '-list' : undefined} aria-haspopup="listbox" aria-activedescendant={open && options.length ? id + '-' + Math.min(active, options.length - 1) : undefined} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()} onKeyDown={e => {
       if (e.key === 'Escape' && open) {
         e.preventDefault();
         e.stopPropagation();
         setOpen(false);
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (!open) show();else setActive(i => (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
+        if (!open) show();else if (options.length) setActive(i => (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
       } else if (open && (e.key === 'Home' || e.key === 'End')) {
         e.preventDefault();
         setActive(e.key === 'Home' ? 0 : options.length - 1);
@@ -217,8 +218,8 @@ function MonekoSelect({
         if (options[active]) choose(options[active].value);
       } else if (e.key === 'Tab') setOpen(false);
     }}>
- {selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span className="mk-select-copy">{selected.group && <small>{selected.group}</small>}{selected.label ?? selected.value}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span className="mk-select-placeholder">{placeholder}</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
- {open && <div id={id + '-list'} role="listbox" aria-labelledby={id + '-label'} className="mk-select-menu">{options.map((o, i) => <div key={o.value} id={id + '-' + i} role="option" aria-selected={o.value === value} className={'mk-select-option ' + (active === i ? 'highlight ' : '') + (o.value === value ? 'chosen' : '')} onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()} onClick={() => choose(o.value)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.group && <small>{o.group}</small>}{o.label ?? o.value}</span>{o.value === value && <Check size={18} className="mk-select-check" />}</div>)}</div>}
+ {selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span className="mk-select-copy">{selected.group && <small>{selected.group}</small>}{selected.label ?? selected.value}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span className="mk-select-placeholder">{options.length ? placeholder : 'Không có tài khoản phù hợp'}</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
+ {open && options.length > 0 && <div id={id + '-list'} role="listbox" aria-labelledby={id + '-label'} className="mk-select-menu">{options.map((o, i) => <div key={o.value} id={id + '-' + i} role="option" aria-selected={o.value === value} className={'mk-select-option ' + (active === i ? 'highlight ' : '') + (o.value === value ? 'chosen' : '')} onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()} onClick={() => choose(o.value)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.group && <small>{o.group}</small>}{o.label ?? o.value}</span>{o.value === value && <Check size={18} className="mk-select-check" />}</div>)}</div>}
  </div>;
 }
 type CategoryItem = SelectOption & {
