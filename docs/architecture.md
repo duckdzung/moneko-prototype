@@ -1,5 +1,5 @@
 # Moneko frontend architecture — proposed ADRs (DUC-14)
-Status: **Proposed, not accepted**. No application/dependency changes authorized by this document.
+Status: **ADR-01..06 proposed; ADR-07 strategy accepted, runtime pending spike.** No application/dependency changes authorized by this document.
 Context: approved prototype v0.5.0 baseline, PRODUCT.md principles, DUC-13/14..23. Preserve Oat & Cocoa and approved Vietnamese UX/Business Rules.
 
 ## Target dependency direction
@@ -32,6 +32,15 @@ Propose feature-neutral typed fetch wrapper + DTOs, explicit HTTP errors/abort, 
 
 ### ADR-06 — Server state
 TanStack Query candidate after HTTP boundary; compare with minimal fetch hooks using loading/error/retry/cancellation/invalidation test cases. If adopted, query cache is a read model, mock store is authoritative. Mutations invalidate dependent account/category/transaction/recurring queries together; no duplicated ledger state, no optimistic updates until consistency proven. Preserve manual recent/default changes only on successful permitted operations. Decide in DUC-22; no dependency now.
+
+### ADR-07 — Cross-platform architecture
+Status: **Accepted strategy (user approval 2026-12-04); runtime adoption pending compatibility spike.**
+Decision: Web-first, Cross-platform-ready. Preserve React 19, TypeScript, Vite, Tailwind 4 and Oat & Cocoa. Target Web, macOS, Windows, Android and iOS. Prefer Tauri 2 for native packaging; do not install or lock it in DUC-14..23. Reuse UI/domain/contracts; use platform adapters only when a concrete integration needs them. No direct native SDK imports from features/domain; keep web build independently functional. PWA is optional, not required for native packaging.
+Alternatives: Flutter requires Dart/UI rewrite; React Native/Expo requires adapting DOM UI and separate desktop targets; Capacitor plus Electron preserves web UI but introduces two runtime families. Tauri preserves current UI and offers a common native shell, but system WebViews differ and Rust/platform tooling and plugin support need validation.
+Guardrails: responsive touch/mouse/keyboard, safe areas, virtual keyboard, focus, scroll and reduced motion; avoid Chromium-only assumptions. Test WebKit as well as Chromium before native release; actual system WebViews and physical devices require separate smoke tests. Keep API transport replaceable where platform constraints require; no platform-specific auth/storage in domain. Shared backend for sync and authoritative production ledger/recurrence scheduler; no reliance on app being open. Native permissions least privilege; no credentials or real finance data in prototype; mock worker disabled in production. Auth/storage, offline sync, backend and OS minimum versions remain undecided.
+Compatibility gate after foundation and before native runtime commitment: isolated spike using same built frontend on macOS/Windows/Android/iOS; document build toolchains, actual install/launch, navigation/deep link behavior, CSS/WebView compatibility, touch/keyboard/safe areas, API/CORS/origin, storage/auth feasibility, permissions, plugin availability, signing/distribution requirements and costs. iOS requires macOS/Xcode, Android SDK/NDK, Windows WebView2/C++ tooling. Record evidence and unresolved risks per platform; no native release claim without verification. If unsuitable, revisit alternatives without rewriting domain.
+Roadmap: foundation DUC-14..23 → native compatibility spike → complete Web App (including Budgets/Reports and later backend/sync) → desktop → mobile. No native release date, signing account purchase or implementation authorized. Product discovery can continue in parallel. 
+References: https://v2.tauri.app/ ; https://v2.tauri.app/start/prerequisites/ ; https://v2.tauri.app/distribute/ ; https://v2.tauri.app/security/capabilities/ .
 
 ## Migration order and review gates
 DUC-14 baseline/ADRs -> 15 tokens/a11y -> 16 CSS/strictness -> 17 primitives -> 18 business UI/forms -> 19 shell/routes/features -> 20 contracts/store -> 21 client/MSW -> 22 server state -> 23 final QA. DUC-9/10 after foundation. Each PR one issue, scoped diff, exact baseline and acceptance evidence, original 144 behavioral tests, visual/accessibility evidence, migration and rollback notes. Changes to approved UX/business rules, new dependencies, architecture acceptance and merge require user review. No new dependency until isolated spike. Revert individual PR for rollback; avoid force pushes and broad rewrites. Keep production feature statuses unchanged.

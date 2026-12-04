@@ -6,3 +6,5 @@
 - Never commit secrets, real financial data or credentials. Use synthetic seeds. No network side effects from render; cancel effects and clean timers/listeners. Single authoritative store, atomic ledger commands.
 - Tests: retain 60 unit and 84 E2E scenarios; add focused domain/component/API regressions as applicable. Run yarn test, yarn build, yarn lint, and npm --prefix tests/e2e test after installing pinned tooling/browser. Do not skip tests or blanket-update screenshots. Use accessible role/name selectors when feasible.
 - PR checklist: Linear issue/AC; scope and exact base; behavior unchanged or approved deviation; before/after screenshots for UI; accessibility checks; CI links/counts; dependency/lock changes justified; risk and rollback instructions; docs updated; user review before merge. Record blocked evidence explicitly.
+
+- Cross-platform guardrails (ADR-07): preserve independent web build; pure domain and serializable contracts, no direct native SDK in features/domain. Introduce adapters only for real integrations; verify touch/keyboard, safe areas and WebView compatibility when affected. No native dependencies before the compatibility gate.
