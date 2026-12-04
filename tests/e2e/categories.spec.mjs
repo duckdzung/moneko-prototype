@@ -168,6 +168,9 @@ async function dragCategory(page,testInfo,source,target) {
     await page.mouse.up();
   }
   await expect(page.locator('.mk-category-dragging')).toHaveCount(0);
+  // dnd-kit suppresses click propagation briefly after a drag. Model a separate
+  // user gesture after sensor teardown instead of clicking in the mouseup tick.
+  await page.waitForTimeout(100);
 }
 async function reorderMenu(page,name,direction){
   await page.getByRole('button',{name:'Sắp xếp '+name,exact:true}).click();
@@ -188,6 +191,8 @@ test('AC-03/08: sibling ordering, move category and live history path',async({pa
   await dragCategory(page,testInfo,source,target);
   await expect(childNames).toHaveText(['Bữa ăn','Đồ uống','Ăn vặt']);
   await page.getByRole('button',{name:'Xong',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Danh mục hoạt động',exact:true})).toBeVisible();
+  await expect(page.locator('.mk-category-grip')).toHaveCount(0);
   await action(page,'Bữa ăn','Di chuyển');
   await dialog(page).getByRole('button',{name:'Sinh hoạt',exact:true}).click();
   await dialog(page).getByRole('button',{name:'Xác nhận di chuyển',exact:true}).click();
