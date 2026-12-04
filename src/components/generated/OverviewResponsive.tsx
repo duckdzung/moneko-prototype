@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
-import { LayoutDashboard, ArrowLeftRight, Wallet, ChartNoAxesCombined, Settings, Plus, ArrowUpRight, ArrowDownLeft, ChevronRight, Utensils, ShoppingBag, Coffee, Briefcase, Car, X, Info, ChevronDown, Check, Banknote, Landmark, Smartphone, CircleHelp, Gift, Search, Cookie, Fuel, ParkingSquare, Shirt, Package, Laptop, House, Zap, Wifi, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, PawPrint, CreditCard, TrendingUp, Coins, SlidersHorizontal, Pencil, Copy, Trash2 } from 'lucide-react';
+import { LayoutDashboard, ArrowLeftRight, Wallet, ChartNoAxesCombined, Settings, Plus, ArrowUpRight, ArrowDownLeft, ChevronRight, Utensils, ShoppingBag, Coffee, Briefcase, Car, X, Info, ChevronDown, Check, Banknote, Landmark, Smartphone, CircleHelp, Gift, Search, Cookie, Fuel, ParkingSquare, Shirt, Package, Laptop, House, Zap, Wifi, HeartPulse, Dumbbell, BookOpen, GraduationCap, Gamepad2, Plane, Calendar, User, Users, PawPrint, CreditCard, TrendingUp, Coins, SlidersHorizontal, Pencil, Copy, Trash2, Ellipsis } from 'lucide-react';
 import './OverviewResponsive.css';
 const money = (n: number) => n.toLocaleString('vi-VN') + ' ₫';
 const nav = [{
@@ -895,8 +895,26 @@ function AccountDetail({ account, balance, rows, message, onClose, onSelectTrans
   const { accountLabel } = useAccountDirectory();
   const [optionsOpen, setOptionsOpen] = useState(false);
   const titleId = useId();
+  const menuId = useId();
+  const triggerId = useId();
   const panel = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const optionsRoot = useRef<HTMLDivElement>(null);
+  const optionsTrigger = useRef<HTMLButtonElement>(null);
+  const editAction = useRef<HTMLButtonElement>(null);
+  const closeOptions = (restoreFocus = false) => {
+    setOptionsOpen(false);
+    if (restoreFocus) optionsTrigger.current?.focus();
+  };
+  useEffect(() => {
+    if (!optionsOpen) return;
+    editAction.current?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!optionsRoot.current?.contains(event.target as Node)) setOptionsOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [optionsOpen]);
   useEffect(() => {
     const previous = document.activeElement;
     closeButton.current?.focus();
@@ -906,7 +924,11 @@ function AccountDetail({ account, balance, rows, message, onClose, onSelectTrans
   const days = [...new Set(history.map(r => r.date))];
   return <div className="mk-overlay mk-detail-overlay" onClick={onClose}>
     <section ref={panel} className="mk-detail-panel mk-account-detail" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={e => e.stopPropagation()} onKeyDown={e => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (optionsOpen) { closeOptions(true); return; }
+        onClose();
+      }
       if (e.key === 'Tab') {
         const focusable = Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]') ?? []);
         const first = focusable[0], last = focusable[focusable.length - 1];
@@ -914,7 +936,32 @@ function AccountDetail({ account, balance, rows, message, onClose, onSelectTrans
         else if (!e.shiftKey && document.activeElement === last && first) { e.preventDefault(); first.focus(); }
       }
     }}>
-      <div className="mk-section"><h2 id={titleId}>Chi tiết tài khoản</h2><button type="button" ref={closeButton} aria-label="Đóng chi tiết tài khoản" onClick={onClose}><X size={24} /></button></div>
+      <div className="mk-section mk-account-detail-header">
+        <h2 id={titleId}>Chi tiết tài khoản</h2>
+        <div className="mk-account-header-actions">
+          <div className="mk-account-overflow" ref={optionsRoot} onBlur={e => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOptionsOpen(false);
+          }}>
+            <button type="button" ref={optionsTrigger} id={triggerId} className="mk-account-overflow-trigger" aria-label="Tùy chọn tài khoản" aria-haspopup="menu" aria-expanded={optionsOpen} aria-controls={optionsOpen ? menuId : undefined} onClick={() => optionsOpen ? closeOptions(true) : setOptionsOpen(true)} onKeyDown={e => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOptionsOpen(true); }
+            }}><Ellipsis size={24} aria-hidden="true" /></button>
+            {optionsOpen && <div id={menuId} role="menu" aria-labelledby={triggerId} className="mk-account-overflow-menu" onKeyDown={e => {
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeOptions(true); }
+              else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); editAction.current?.focus(); }
+              else if (e.key === 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                setOptionsOpen(false);
+                if (e.shiftKey) optionsTrigger.current?.focus();
+                else closeButton.current?.focus();
+              }
+            }}>
+              <button type="button" role="menuitem" tabIndex={-1} ref={editAction} className="mk-account-overflow-item" onClick={() => { closeOptions(); onEdit(); }}><Pencil size={18} aria-hidden="true" />Chỉnh sửa tài khoản</button>
+            </div>}
+          </div>
+          <button type="button" ref={closeButton} className="mk-account-detail-close" aria-label="Đóng chi tiết tài khoản" onClick={onClose}><X size={24} /></button>
+        </div>
+      </div>
       {message.startsWith('Đã ') && <div role="status" className="mk-message mk-neko-success"><NekoMascot mood="happy" className="mk-neko-toast" />{message}</div>}
       <div className="mk-detail-hero mk-account-hero">
         <span className={'mk-icon ' + account.tone}><account.Icon size={28} /></span>
@@ -924,10 +971,6 @@ function AccountDetail({ account, balance, rows, message, onClose, onSelectTrans
       </div>
       <dl className="mk-detail-fields"><dt>Loại tài khoản</dt><dd>{accountTypeLabel(account.type)}</dd><dt>Tiền tệ</dt><dd>VND</dd><dt>Số dư ban đầu</dt><dd>{money(account.openingBalance)}</dd>{account.note && <><dt>Ghi chú</dt><dd>{account.note}</dd></>}</dl>
       <button type="button" className="mk-primary" onClick={() => onTransfer(account.value)}><ArrowLeftRight size={18} />Chuyển tiền</button>
-      <div className="mk-account-options">
-        <button type="button" className="mk-account-options-trigger" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(v => !v)}>Tùy chọn tài khoản <ChevronDown size={18} /></button>
-        {optionsOpen && <button type="button" className="mk-account-edit-option" onClick={onEdit}><Pencil size={18} />Chỉnh sửa tài khoản</button>}
-      </div>
       <section className="mk-account-history">
         <div className="mk-section"><h2>Lịch sử giao dịch</h2><small>{history.length} giao dịch</small></div>
         {days.length ? days.map(day => <div className="mk-account-history-day" key={day}>
