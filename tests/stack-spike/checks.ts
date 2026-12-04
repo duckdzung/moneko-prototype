@@ -18,7 +18,9 @@ export async function runStackChecks(origin:string){
     check(request.credentials==='omit'&&request.redirect==='error'&&request.cache==='no-store','actual Fetch policy');
     check(!request.headers.has('authorization')&&!request.headers.has('x-xsrf-token'),'no ambient auth headers');
     requests++;
-    return globalThis.fetch(input,init);
+    // Constructing a Request can transfer ownership of its body. Forward the
+    // constructed request, never reuse the original consumed POST request.
+    return globalThis.fetch(request);
   };
   const fetchImpl=observedFetch;
   const api=createApiClient({origin,fetchImpl}),initial=await api.read();
