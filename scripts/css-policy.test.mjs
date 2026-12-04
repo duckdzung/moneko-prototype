@@ -96,12 +96,8 @@ test('DUC-16: no new raw colors in CSS or source; exact legacy/brand ceilings', 
   }
   for (const path of sourceFiles) {
     const source = read(path);
-    if (path === 'src/components/generated/OverviewResponsive.tsx') {
-      const start = source.indexOf('function NekoMascot(');
-      const end = source.indexOf('const initialAccounts:', start);
-      assert.ok(start >= 0 && end > start, 'Revisit brand exception when extracting asset');
-      assertWithin(source.slice(start, end), brandColors, path + ' brand SVG');
-      assertWithin(source.slice(0, start) + source.slice(end), {}, path);
+    if (path === 'src/shared/brand/Brand.tsx') {
+      assertWithin(source, brandColors, path + ' brand SVG');
     } else {
       assertWithin(source, {}, path);
     }
