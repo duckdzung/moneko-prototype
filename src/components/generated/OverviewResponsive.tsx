@@ -565,7 +565,7 @@ function Recurring({
     };
     if (dates.length) { const failure = onGenerate(r, dates); if (failure) { setError(failure); setBackfill(null); return; } }
     onChange(old => [...old.filter(x => x.id !== v.id), v]);
-    if (r.kind === 'transfer' && Number(r.fee)>0) onFeePreference(r.feeCategory);
+    if (r.kind === 'transfer' && Number(r.fee)>0 && !resolveFeeCategory(categories,feePreference)) onFeePreference(r.feeCategory);
     setForm(null);
     setBackfill(null);
     setDetail(null);
@@ -1239,7 +1239,7 @@ export const OverviewResponsive = () => {
     if (!safeLedger(nextRows, accounts)) { setError(precisionError); return; }
     savingRef.current = true;
     setSaving(true);
-    if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory)) setFeePreference(feeCategory);
+    if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && !resolveFeeCategory(categories,feePreference)) setFeePreference(feeCategory);
     if (kind !== 'transfer') setRecent(old => ({ ...old, [kind]: [category, ...(old[kind] ?? []).filter(id => id !== category)] }));
     setRows(nextRows.sort((x, y) => isoDate(y.date).localeCompare(isoDate(x.date))));
     setTimeout(() => {
