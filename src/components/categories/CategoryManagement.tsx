@@ -1,6 +1,6 @@
 import { useContext, useState, useId, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, X, Check } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronRight, Tags, Plus, Ellipsis, Pencil, Trash2, MoveRight, GripVertical, ListOrdered, X, Check } from 'lucide-react';
 import { CategoryDirectory, categoryIcons } from './category-directory';
 import type { CategoryItem, CategoryNode } from './category-directory';
 import { categoryActionReason, categoryHasReferences, categorySubtree, isCategoryActive, siblings } from './category-utils';
@@ -140,8 +140,16 @@ export function CategoryManagement({ onBack, refs, onChange }: Props) {
   return <section className="mk-category-page" aria-label="Quản lý danh mục">
     <button type="button" className="mk-category-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true"/>Cài đặt</button>
     <div className="mk-category-type-tabs" role="group" aria-label="Loại danh mục"><button type="button" aria-pressed={type==='expense'} className={type==='expense'?'chosen':''} onClick={()=>switchType('expense')}>Chi tiêu</button><button type="button" aria-pressed={type==='income'} className={type==='income'?'chosen':''} onClick={()=>switchType('income')}>Thu nhập</button></div>
-    <div className="mk-category-list-heading"><div><h2>Danh mục hoạt động</h2><small>{groups.length} nhóm</small></div><button type="button" className="mk-primary" onClick={()=>reordering?(setReordering(false),drag.current=''):create(null)}>{reordering?<Check size={18}/>:<Plus size={18}/>} {reordering?'Xong':'Thêm danh mục'}</button></div>
-    {reordering?<p className="mk-category-reorder-hint" role="status">Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.</p>:<button type="button" className="mk-category-reorder-entry" disabled={!groups.length} onClick={()=>{setReordering(true);setArchivedOpen(false);setNotice('');}}><GripVertical size={18} aria-hidden="true"/>Sắp xếp</button>}
+    <div className="mk-category-list-heading">
+      <div className="mk-category-heading-copy"><h2>{reordering?'Sắp xếp danh mục':'Danh mục hoạt động'}</h2><small>{groups.length} nhóm</small></div>
+      <div className="mk-category-toolbar-actions" role="group" aria-label="Thao tác danh mục">
+        {reordering?<button type="button" className="mk-primary" onClick={()=>{setReordering(false);drag.current='';}}><Check size={20} aria-hidden="true"/>Xong</button>:<>
+          <button type="button" className="mk-category-reorder-entry" aria-label="Sắp xếp" title="Sắp xếp" disabled={!groups.length} onClick={()=>{setReordering(true);setArchivedOpen(false);setNotice('');}}><ListOrdered size={20} aria-hidden="true"/><span className="mk-category-reorder-label">Sắp xếp</span></button>
+          <button type="button" className="mk-primary" aria-label="Thêm danh mục" onClick={()=>create(null)}><Plus size={20} aria-hidden="true"/>Thêm</button>
+        </>}
+      </div>
+    </div>
+    {reordering&&<p className="mk-category-reorder-hint" role="status">Kéo thả hoặc dùng nút lên/xuống trong cùng nhóm. Thứ tự được lưu ngay.</p>}
     {notice&&<p role="status" className="mk-sub">{notice}</p>}
     <div className="mk-card mk-category-tree" key={type} aria-label="Danh mục hoạt động">
       {groups.length?groups.map(group=>{
