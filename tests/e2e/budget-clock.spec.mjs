@@ -1,0 +1,42 @@
+import {test,expect} from '@playwright/test';
+const nav=(page,name)=>page.locator('nav:visible').getByRole('button',{name,exact:true}).click();
+const modal=page=>page.getByRole('dialog');
+const card=page=>page.locator('[data-budget-id]').filter({has:page.getByText('QA Ăn uống',{exact:true})});
+async function openBudgets(page){
+  await nav(page,'Phân tích');await expect(page.getByRole('heading',{name:'Ngân sách',exact:true})).toBeVisible();
+}
+async function add(page,limit='150000'){
+  await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveAccessibleName('Thêm ngân sách');
+  await modal(page).getByLabel('Tên ngân sách',{exact:true}).fill('QA Ăn uống');
+  await modal(page).getByLabel('Hạn mức (VND)',{exact:true}).fill(limit);
+  await modal(page).getByRole('radio',{name:'Chọn tài khoản',exact:true}).check();
+  await modal(page).getByRole('checkbox',{name:'Tiền mặt',exact:true}).check();
+  await modal(page).getByRole('radio',{name:'Chọn danh mục',exact:true}).check();
+  await modal(page).getByRole('checkbox',{name:'Ăn uống',exact:true}).check();
+  await modal(page).getByRole('button',{name:'Lưu ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveCount(0);
+}
+test('DUC-9 AC-08/09/13: mock clock opens new month, history remains live, stopped repeat does not roll again',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-31T16:58:00Z')});
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Tổng quan',exact:true})).toBeVisible();
+  await openBudgets(page);await add(page);
+  await expect(card(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await page.clock.fastForward(180000);
+  await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
+  await expect(card(page)).toContainText('0 ₫ / 150.000 ₫');
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await expect(modal(page).getByRole('heading',{name:'Lịch sử các kỳ'})).toBeVisible();
+  await modal(page).getByRole('button',{name:/01\/12\/2026 – 31\/12\/2026/}).click();
+  await expect(modal(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await expect(modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'})).toHaveCount(0);
+  await modal(page).getByRole('button',{name:/01\/01\/2027 – 31\/01\/2027/}).click();
+  page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
+  await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
+  await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await page.clock.fastForward(31*24*60*60*1000);
+  await expect(card(page)).toContainText('Đã kết thúc');
+  await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await expect(modal(page).getByRole('button',{name:/01\/02\/2027 – 28\/02\/2027/})).toHaveCount(0);
+});

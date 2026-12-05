@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, X, ChevronRight } from 'lucide-react';
 import { Button, IconButton, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';
 import { BudgetProgress } from '@/shared/business/BudgetProgress';
 import { money, prettyDate } from '@/shared/business/money';
 import { BudgetForm } from './BudgetForm';
+import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { budgetContribution } from '@/domain/budget';
 import type { BudgetCommand, LedgerSnapshot } from '@/api/contracts';
 import type { BudgetSeries, BudgetPeriodView } from '@/domain/budget-lifecycle';
@@ -20,6 +21,8 @@ export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTrans
   const [historyStart,setHistoryStart]=useState<string|null>(null);
   const [error,setError]=useState('');
   const [stopping,setStopping]=useState(false);
+  const stopLock=useRef(false);
+  useDraftNavigation(()=>({dirty:false,busy:stopLock.current}));
   const save=async(change:BudgetCommand)=>{const result=await execute({type:'budget.action',change});return result.ok?'':result.error.message;};
   const show=(id:string)=>{setDetail(id);setHistoryStart(null);setError('');};
   const chosen=budgets.find(b=>b.series.id===detail);
@@ -27,7 +30,7 @@ export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTrans
   const active=budgets.filter(b=>b.periods[b.periods.length-1]?.phase==='current').sort((a,b)=>(b.periods[b.periods.length-1]?.percent??0)-(a.periods[a.periods.length-1]?.percent??0));
   const other=budgets.filter(b=>b.periods[b.periods.length-1]?.phase!=='current');
   const edited=budgets.find(b=>b.series.id===form)?.series;
-  const stop=async()=>{if(!chosen||blocked||stopping)return;setStopping(true);setError('');try{setError(await save({action:'stop',id:chosen.series.id}));}finally{setStopping(false);}};
+  const stop=async()=>{if(!chosen||blocked||stopLock.current)return;stopLock.current=true;setStopping(true);setError('');try{setError(await save({action:'stop',id:chosen.series.id}));}finally{stopLock.current=false;setStopping(false);}};
   const renderCard=(b:BudgetView)=>{
     const p=b.periods[b.periods.length-1];
     return <section key={b.series.id} className="mk-card" data-budget-id={b.series.id}><BudgetProgress period={p}/><div className={styles.cardFooter}><span>{prettyDate(p.start)} – {prettyDate(p.end)} · {p.phase==='upcoming'?'Sắp tới':p.phase==='ended'?'Đã kết thúc':b.series.stopped?'Đã dừng lặp':b.series.repeating?'Lặp lại':'Một kỳ'}</span><Button onClick={()=>show(b.series.id)}>Chi tiết <ChevronRight size={16}/></Button></div></section>;
