@@ -1,0 +1,86 @@
+// DUC-9: budget lifecycle over explicit Vietnam business dates.
+// Configuration snapshots are stored; spend is always derived from current ledger rows.
+import { budgetPeriod, nextBudgetPeriod, projectBudget, validateBudgetFilter } from './budget.js';
+import type { BudgetCycle, BudgetFilter, BudgetPeriod, BudgetProjection, BudgetScope } from './budget.js';
+import { validDate } from '../components/transactions/transaction-utils.js';
+import type { CategoryRecord } from '../components/categories/category-utils.js';
+import type { TransactionDto } from '../api/contracts.js';
+
+export type BudgetConfiguration = { name: string; limit: number; filter: BudgetFilter };
+export type BudgetPeriodRecord = BudgetPeriod & BudgetConfiguration;
+export type BudgetSeries = {
+  id: string;
+  cycle: BudgetCycle;
+  repeating: boolean;
+  periods: readonly BudgetPeriodRecord[];
+};
+export type BudgetDraft = BudgetConfiguration & {
+  cycle: BudgetCycle;
+  repeating: boolean;
+  custom?: BudgetPeriod;
+};
+
+function copyScope(scope: BudgetScope): BudgetScope {
+  return scope.mode==='all'?{mode:'all'}:{mode:'selected',ids:[...scope.ids]};
+}
+function copyConfiguration(config: BudgetConfiguration): BudgetConfiguration {
+  const name=config.name.trim();
+  if(!name||!Number.isSafeInteger(config.limit)||config.limit<=0||validateBudgetFilter(config.filter)){
+    throw new RangeError('Tên, hạn mức hoặc phạm vi ngân sách không hợp lệ.');
+  }
+  return {name,limit:config.limit,filter:{accounts:copyScope(config.filter.accounts),categories:copyScope(config.filter.categories)}};
+}
+
+export function createBudgetSeries(id: string,draft: BudgetDraft,businessDay: string): BudgetSeries {
+  if(!id.trim())throw new RangeError('Mã ngân sách không hợp lệ.');
+  if(draft.cycle==='custom'&&draft.repeating)throw new RangeError('Kỳ tùy chỉnh không lặp lại.');
+  if(draft.cycle!=='custom'&&draft.custom!==undefined)throw new RangeError('Ngày tùy chỉnh không áp dụng cho chu kỳ lịch.');
+  const period=budgetPeriod(draft.cycle,businessDay,draft.custom);
+  return {id,cycle:draft.cycle,repeating:draft.repeating,periods:[{...period,...copyConfiguration(draft)}]};
+}
+
+// Pure, idempotent catch-up: materialize only periods that have begun.
+// Preserve every ended period's name, limit and selected IDs; no rollover.
+// Caller commits the returned series atomically with other ledger changes.
+export function advanceBudgetSeries(series: BudgetSeries,businessDay: string): BudgetSeries {
+  if(!validDate(businessDay))throw new RangeError('Ngày nghiệp vụ không hợp lệ.');
+  if(!series.periods.length)throw new RangeError('Ngân sách không có kỳ.');
+  if(!series.repeating)return series;
+  if(series.cycle==='custom')throw new RangeError('Kỳ tùy chỉnh không lặp lại.');
+  let last=series.periods[series.periods.length-1];
+  if(last.end>=businessDay)return series;
+  const added: BudgetPeriodRecord[]=[];
+  while(last.end<businessDay){
+    // Guard pathological catch-up; never silently discard history or partially apply.
+    if(added.length>=5000)throw new RangeError('Quá nhiều kỳ ngân sách cần xử lý.');
+    const period=nextBudgetPeriod(series.cycle,last);
+    last={...period,...copyConfiguration(last)};
+    added.push(last);
+  }
+  return {...series,periods:[...series.periods,...added]};
+}
+
+// Resolve elapsed periods first, then change only the active period's
+// name/limit/filter. Cycle/date changes require a separate reviewed operation.
+export function editActiveBudgetConfiguration(series: BudgetSeries,config: BudgetConfiguration,businessDay: string): BudgetSeries {
+  const advanced=advanceBudgetSeries(series,businessDay);
+  const last=advanced.periods[advanced.periods.length-1];
+  if(businessDay<last.start||businessDay>last.end)throw new RangeError('Không có kỳ ngân sách đang diễn ra.');
+  const next={...last,...copyConfiguration(config)};
+  return {...advanced,periods:[...advanced.periods.slice(0,-1),next]};
+}
+
+export function stopBudgetRepeat(series: BudgetSeries,businessDay: string): BudgetSeries {
+  const advanced=advanceBudgetSeries(series,businessDay);
+  return advanced.repeating?{...advanced,repeating:false}:advanced;
+}
+
+export type BudgetPeriodView = BudgetPeriodRecord & BudgetProjection & { phase: 'upcoming'|'current'|'ended' };
+export function projectBudgetSeries(series: BudgetSeries,businessDay: string,rows: readonly TransactionDto[],categories: CategoryRecord[]): BudgetPeriodView[] {
+  const advanced=advanceBudgetSeries(series,businessDay);
+  return advanced.periods.map(record=>({
+    ...record,
+    ...projectBudget(record.limit,record,record.filter,rows,categories),
+    phase:businessDay<record.start?'upcoming':businessDay>record.end?'ended':'current',
+  }));
+}
