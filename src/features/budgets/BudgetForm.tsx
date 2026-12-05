@@ -33,7 +33,6 @@ type Props={snapshot:LedgerSnapshot;series?:BudgetSeries;blocked:boolean;onClose
 export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
   const last=series?.periods[series.periods.length-1];
   const cycleId=useId();
-  const scheduleChanged=()=>cycle!==series?.cycle||cycle==='custom'&&(start!==last?.start||end!==last?.end);
   const [name,setName]=useState(last?.name??'');
   const [limit,setLimit]=useState(last?String(last.limit):'');
   const [accounts,setAccounts]=useState<BudgetScope>(last?.filter.accounts??all);
@@ -42,6 +41,7 @@ export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
   const [repeating,setRepeating]=useState(series?.repeating??true);
   const [start,setStart]=useState(last?.start??snapshot.businessDay);
   const [end,setEnd]=useState(last?.end??snapshot.businessDay);
+  const scheduleChanged=()=>cycle!==series?.cycle||cycle==='custom'&&(start!==last?.start||end!==last?.end);
   const [error,setError]=useState('');
   const [saving,setSaving]=useState(false);
   const lock=useRef(false);

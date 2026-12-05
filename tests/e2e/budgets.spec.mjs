@@ -104,3 +104,44 @@ test('DUC-9 AC-07: reschedule current budget and delete after confirmation, tran
   await expect(page.locator('.mk-history-scroll .mk-history-row')).toHaveCount(1);
   await expect(page.locator('.mk-history-scroll .mk-history-row')).toContainText('45.000 ₫');
 });
+
+test('DUC-9 AC-12: selected unused account cannot be deleted until budget scope changes',async({page})=>{
+  await nav(page,'Tài khoản');
+  await page.getByRole('button',{name:'Thêm tài khoản',exact:true}).click();
+  await modal(page).getByLabel('Tên tài khoản',{exact:true}).fill('QA Budget Cash');
+  await modal(page).getByRole('group',{name:'Loại tài khoản'}).getByRole('button',{name:'Tiền mặt',exact:true}).click();
+  await modal(page).getByLabel('Số dư ban đầu',{exact:true}).fill('0');
+  await modal(page).getByRole('button',{name:'Tạo tài khoản'}).click();
+  await expect(modal(page)).toHaveAccessibleName('Chi tiết tài khoản');
+  await modal(page).getByRole('button',{name:'Đóng chi tiết tài khoản'}).click();
+  await openBudgets(page);await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+  await modal(page).getByLabel('Tên ngân sách',{exact:true}).fill('QA Ăn uống');
+  await modal(page).getByLabel('Hạn mức (VND)',{exact:true}).fill('150000');
+  await modal(page).getByRole('radio',{name:'Chọn tài khoản',exact:true}).check();
+  await modal(page).getByRole('checkbox',{name:'QA Budget Cash',exact:true}).check();
+  await modal(page).getByRole('button',{name:'Lưu ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveCount(0);
+  const accountRow=page.locator('.mk-account-row').filter({has:page.getByText('QA Budget Cash',{exact:true})});
+  const openDelete=async()=>{
+    await accountRow.click();await expect(modal(page)).toHaveAccessibleName('Chi tiết tài khoản');
+    await modal(page).getByRole('button',{name:'Tùy chọn tài khoản'}).click();
+    await modal(page).getByRole('menuitem',{name:'Xóa tài khoản',exact:true}).click();
+  };
+  await nav(page,'Tài khoản');await openDelete();
+  await expect(modal(page)).toContainText('Tài khoản còn được ngân sách tham chiếu');
+  await expect(modal(page).getByRole('button',{name:'Xác nhận xóa'})).toHaveCount(0);
+  await modal(page).getByRole('button',{name:'Đã hiểu'}).click();
+  // Closing the account action returns to account detail if still selected.
+  const closeDetail=modal(page).getByRole('button',{name:'Đóng chi tiết tài khoản'});
+  if(await closeDetail.isVisible())await closeDetail.click();
+  await openBudgets(page);await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+  await modal(page).getByRole('radio',{name:'Tất cả tài khoản',exact:true}).check();
+  await modal(page).getByRole('button',{name:'Lưu ngân sách'}).click();
+  await expect(modal(page)).toHaveAccessibleName('Chi tiết ngân sách: QA Ăn uống');
+  await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await nav(page,'Tài khoản');await openDelete();
+  await modal(page).getByRole('button',{name:'Xác nhận xóa'}).click();await expect(modal(page)).toHaveCount(0);
+  await expect(accountRow).toHaveCount(0);
+  await openBudgets(page);await expect(card(page)).toBeVisible();
+});
