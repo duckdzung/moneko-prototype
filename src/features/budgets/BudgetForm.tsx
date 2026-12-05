@@ -24,14 +24,15 @@ function ScopeFields({label,scope,options,onChange}:{label:string;scope:BudgetSc
   const retained:Option[]=selected.filter(id=>!options.some(o=>o.id===id)).map(id=>({id,label:'Không còn tồn tại: '+id}));
   const toggle=(id:string)=>onChange({mode:'selected',ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   return <fieldset className={styles.fieldset}><legend>{label}</legend>
-    <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='all'} onChange={()=>onChange(all)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Tất cả {label.toLocaleLowerCase('vi-VN')}</span></label>
-    <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='selected'} onChange={()=>onChange({mode:'selected',ids:[]})} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Chọn {label.toLocaleLowerCase('vi-VN')}</span></label>
-    {scope.mode==='selected'&&<div className={styles.options}>{[...options,...retained].map(o=><label className={styles.option} key={o.id}><Checkbox checked={selected.includes(o.id)} disabled={o.disabled===true&&!selected.includes(o.id)} onChange={()=>toggle(o.id)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>{o.label}</span></label>)}</div>}
+    <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='all'} onChange={()=>onChange(all)} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Tất cả {label.toLocaleLowerCase('vi-VN')}</span></label>
+    <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='selected'} onChange={()=>onChange({mode:'selected',ids:[]})} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Chọn {label.toLocaleLowerCase('vi-VN')}</span></label>
+    {scope.mode==='selected'&&<div className={styles.options}>{[...options,...retained].map(o=><label className={styles.option} key={o.id}><Checkbox checked={selected.includes(o.id)} disabled={o.disabled===true&&!selected.includes(o.id)} onChange={()=>toggle(o.id)} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>{o.label}</span></label>)}</div>}
   </fieldset>;
 }
 type Props={snapshot:LedgerSnapshot;series?:BudgetSeries;blocked:boolean;onClose:()=>void;onSave:(change:BudgetCommand)=>Promise<string>};
 export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
   const last=series?.periods[series.periods.length-1];
+  const cycleId=useId();
   const [name,setName]=useState(last?.name??'');
   const [limit,setLimit]=useState(last?String(last.limit):'');
   const [accounts,setAccounts]=useState<BudgetScope>(last?.filter.accounts??all);
@@ -66,8 +67,8 @@ export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
     <label>Tên ngân sách<Input value={name} onChange={e=>setName(e.target.value)} required/></label>
     <label>Hạn mức (VND)<AmountInput digits={limit} onDigitsChange={setLimit} placeholder="0" required/></label>
     {series?<p>Chu kỳ: {cycleLabels[series.cycle]} · {prettyDate(last!.start)} – {prettyDate(last!.end)}. Chỉnh sửa cấu hình kỳ hiện tại, giữ nguyên lịch sử.</p>:<>
-      <label>Chu kỳ<select value={cycle} onChange={e=>{const next=e.target.value as BudgetCycle;setCycle(next);if(next==='custom')setRepeating(false);}}>{Object.entries(cycleLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-      {cycle==='custom'?<div className={styles.dates}><label>Từ ngày<DateInput value={start} onChange={e=>setStart(e.target.value)} required/></label><label>Đến ngày<DateInput value={end} min={start} onChange={e=>setEnd(e.target.value)} required/></label></div>:<label className={styles.option}><Checkbox checked={repeating} onChange={e=>setRepeating(e.target.checked)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Lặp lại mỗi kỳ</span></label>}
+      <label><span id={cycleId}>Chu kỳ</span><select aria-labelledby={cycleId} value={cycle} onChange={e=>{const next=e.target.value as BudgetCycle;setCycle(next);if(next==='custom')setRepeating(false);}}>{Object.entries(cycleLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+      {cycle==='custom'?<div className={styles.dates}><label>Từ ngày<DateInput value={start} onChange={e=>setStart(e.target.value)} required/></label><label>Đến ngày<DateInput value={end} min={start} onChange={e=>setEnd(e.target.value)} required/></label></div>:<label className={styles.option}><Checkbox checked={repeating} onChange={e=>setRepeating(e.target.checked)} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Lặp lại mỗi kỳ</span></label>}
     </>}
     <ScopeFields label="Tài khoản" scope={accounts} options={accountOptions} onChange={setAccounts}/>
     <ScopeFields label="Danh mục" scope={categories} options={categoryOptions} onChange={setCategories}/>

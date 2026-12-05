@@ -15,7 +15,7 @@ import styles from './Budgets.module.css';
 export type BudgetView={series:BudgetSeries;periods:BudgetPeriodView[]};
 type Props={snapshot:LedgerSnapshot;budgets:BudgetView[];rows:HistoryRow[];blocked:boolean;execute:(c:{type:'budget.action';change:BudgetCommand})=>Promise<SessionCommandResult>;onSelectTransaction:(r:HistoryRow)=>void};
 export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTransaction}:Props){
-  const [form,setForm]=useState<'create'|string|null>(null);
+  const [form,setForm]=useState<string|null>(null);
   const [detail,setDetail]=useState<string|null>(null);
   const [historyStart,setHistoryStart]=useState<string|null>(null);
   const [error,setError]=useState('');

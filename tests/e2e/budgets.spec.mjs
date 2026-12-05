@@ -63,3 +63,27 @@ test('DUC-9: explicit selection validation, custom period and unsaved form guard
   await f.getByRole('radio',{name:'Tất cả danh mục',exact:true}).check();await f.getByRole('button',{name:'Lưu ngân sách'}).click();await expect(f).toHaveCount(0);
   await expect(card(page)).toContainText('600.000 ₫ / 100.000 ₫');await expect(card(page)).toContainText('Một kỳ');
 });
+
+test('DUC-9 AC-08/09/13: mock clock opens new month, history remains live, stopped repeat does not roll again',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-31T16:58:00Z')});
+  await page.reload();await expect(page.getByRole('heading',{name:'Tổng quan',exact:true})).toBeVisible();
+  await openBudgets(page);await add(page);
+  await expect(card(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await page.clock.fastForward(180000);
+  await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
+  await expect(card(page)).toContainText('0 ₫ / 150.000 ₫');
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await expect(modal(page).getByRole('heading',{name:'Lịch sử các kỳ'})).toBeVisible();
+  await modal(page).getByRole('button',{name:/01\/12\/2026 – 31\/12\/2026/}).click();
+  await expect(modal(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await expect(modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'})).toHaveCount(0);
+  await modal(page).getByRole('button',{name:/01\/01\/2027 – 31\/01\/2027/}).click();
+  page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
+  await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
+  await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await page.clock.fastForward(31*24*60*60*1000);
+  await expect(card(page)).toContainText('Đã kết thúc');
+  await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await expect(modal(page).getByRole('button',{name:/01\/02\/2027 – 28\/02\/2027/})).toHaveCount(0);
+});
