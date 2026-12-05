@@ -141,7 +141,10 @@ test('DUC-9 AC-12: selected unused account cannot be deleted until budget scope 
   await expect(modal(page)).toHaveAccessibleName('Chi tiết ngân sách: QA Ăn uống');
   await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
   await nav(page,'Tài khoản');await openDelete();
-  await modal(page).getByRole('button',{name:'Xác nhận xóa'}).click();await expect(modal(page)).toHaveCount(0);
+  // Existing account confirmation uses "Xóa" for a zero-balance unused account;
+  // "Xác nhận xóa" is reserved for nonzero-balance confirmation.
+  await expect(modal(page)).toHaveAccessibleName('Xóa tài khoản');
+  await modal(page).getByRole('button',{name:'Xóa',exact:true}).click();await expect(modal(page)).toHaveCount(0);
   await expect(accountRow).toHaveCount(0);
   await openBudgets(page);await expect(card(page)).toBeVisible();
 });

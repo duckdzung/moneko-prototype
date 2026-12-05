@@ -42,9 +42,14 @@ test('DUC-9 AC-08/09/13: mock clock opens new month, history remains live, stopp
   page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
   await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
   await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
-  // Playwright's timer implementation uses signed 32-bit delays; split the 31-day jump.
-  await page.clock.fastForward(16*24*60*60*1000);
-  await page.clock.fastForward(15*24*60*60*1000);
+  // Jump wall-clock time without advancing HTTP timeout timers by weeks.
+  // The first rollover above already exercises the automatic root interval.
+  // The subsequent focus refresh exercises the same sync command, with real
+  // network time to receive its response before evaluating the ended phase.
+  await expect(page.getByRole('button',{name:'Thêm ngân sách',exact:true})).toBeEnabled();
+  await page.clock.setSystemTime(new Date('2027-02-01T05:00:00Z'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('button',{name:'Đối chiếu dữ liệu',exact:true})).toHaveCount(0);
   await expect(card(page)).toContainText('Đã kết thúc');
   await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
   await card(page).getByRole('button',{name:/Chi tiết/}).click();
