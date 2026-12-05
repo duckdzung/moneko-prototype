@@ -1,0 +1,36 @@
+name: DUC-23 exact audited lock transfer
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/security-lock-transfer.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify and expose only audited public-registry dependency files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15861588286/zip" > /tmp/verified-candidate.zip
+          python - <<'PY'
+          import hashlib,zipfile,base64,re
+          p='/tmp/verified-candidate.zip'
+          assert hashlib.sha256(open(p,'rb').read()).hexdigest()=='4242035f1008c01065fa7c8b1ef566bca93608d4f348459292e7db2e64da295a'
+          with zipfile.ZipFile(p) as z:
+            for name,expected in [('package.json','2a3dcd9e7417c244700c9d4cc64d18cb57ec7ad9'),('yarn.lock','82942896b7955c8fe6abd197700a79f6d902a3ac')]:
+              b=z.read(name)
+              assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\x00'+b).hexdigest()==expected
+              if name=='yarn.lock':
+                for line in b.decode().splitlines():
+                  if line.strip().startswith('resolved '):
+                    assert re.fullmatch(r'\s*resolved "https://registry\.(yarnpkg\.com|npmjs\.org)/[^"\s]+"',line)
+              encoded=base64.b64encode(b).decode()
+              print('MONEKO_TRANSFER_BEGIN',name,expected,len(encoded))
+              for i in range(0,len(encoded),2048):
+                print('MONEKO_TRANSFER_CHUNK',name,i,encoded[i:i+2048])
+              print('MONEKO_TRANSFER_END',name)
+          PY
