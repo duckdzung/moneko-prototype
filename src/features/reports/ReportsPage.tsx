@@ -72,7 +72,7 @@ export function ReportsPage({snapshot,rows,onSelectTransaction}:{snapshot:Ledger
       </section>
       <section className={'mk-card '+styles.reportCard} aria-label="Cơ cấu danh mục">
         <h3>Cơ cấu danh mục</h3>
-        <div className={styles.tabs} role="group" aria-label="Loại cơ cấu">{(['expense','income'] as const).map(kind=><Button key={kind} aria-pressed={categoryType===kind} onClick={()=>{setCategoryType(kind);setRootId(null);}}>{kind==='expense'?'Chi tiêu':'Thu nhập'}</Button>)}</div>
+        <div className={styles.tabs} role="group" aria-label="Loại cơ cấu">{(['expense','income'] as const).map(kind=><Button key={kind} className={categoryType===kind?'active':undefined} aria-pressed={categoryType===kind} onClick={()=>{setCategoryType(kind);setRootId(null);}}>{kind==='expense'?'Chi tiêu':'Thu nhập'}</Button>)}</div>
         {root&&<><Button onClick={()=>setRootId(null)}>← Tất cả danh mục</Button><h4>{root.label}</h4><Button onClick={()=>setDrill({kind:'category',type:categoryType,root:root.id})}>Xem giao dịch · {money(root.amount)}</Button></>}
         {!groupList.length?<p className={styles.hint}>Chưa có dữ liệu danh mục trong kỳ.</p>:<div className={styles.groupList}>
           {(root?root.children:groupList).map(g=><GroupRow key={g.id??'uncategorized'} group={g} total={root?.amount??p.cashFlow[categoryType]} onClick={()=>{

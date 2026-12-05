@@ -63,6 +63,25 @@ test('capture approved seed views for review', async ({ page, browser }, info) =
     await page.getByRole('dialog').getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
     await page.getByRole('dialog').getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
     await shot('budget-edit-custom');
+    page.once('dialog',d=>d.accept());await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    await page.getByRole('group',{name:'Phân tích',exact:true}).getByRole('button',{name:'Báo cáo',exact:true}).click();
+    await expect(heading('Báo cáo')).toBeVisible();await shot('reports-default');
+    const reportsFilter=page.getByRole('region',{name:'Bộ lọc báo cáo'});
+    await reportsFilter.getByRole('radio',{name:'Chọn tài khoản',exact:true}).check();
+    await reportsFilter.getByRole('checkbox',{name:'Tiền mặt',exact:true}).check();
+    await reportsFilter.getByLabel('Thời gian',{exact:true}).selectOption('custom');
+    await reportsFilter.getByLabel('Từ ngày',{exact:true}).fill('2026-12-01');
+    await reportsFilter.getByLabel('Đến ngày',{exact:true}).fill('2026-12-07');
+    await shot('reports-filter');
+    await page.getByRole('region',{name:'Cơ cấu danh mục',exact:true}).getByRole('button',{name:/Ăn uống.*130\.000 ₫/}).click();
+    await shot('reports-category');
+    await page.getByRole('region',{name:'Cơ cấu danh mục',exact:true}).getByRole('button',{name:/Đồ uống.*45\.000 ₫/}).click();
+    await expect(page.getByRole('dialog',{name:'Giao dịch báo cáo'})).toBeVisible();await shot('reports-drilldown');
+    await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    const trend=page.getByRole('region',{name:'Dòng tiền theo thời gian',exact:true});
+    await trend.scrollIntoViewIfNeeded();await shot('reports-trend');
+    await page.getByRole('region',{name:'Biến động số dư',exact:true}).scrollIntoViewIfNeeded();await shot('reports-balance');
 
   const fontFiles = await Promise.all(fonts);
   expect(fontFiles.length, 'Record actual font bytes for repeatability').toBeGreaterThan(0);
