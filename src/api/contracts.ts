@@ -2,6 +2,7 @@
 import type { CategoryRecord } from '../components/categories/category-utils.js';
 import type { AccountType } from '../components/accounts/account-utils.js';
 import type { Occurrence, Rule } from '../components/recurring/recurring-utils.js';
+import type { BudgetConfiguration, BudgetDraft, BudgetSeries, BudgetSchedule } from '../domain/budget-lifecycle.js';
 
 export const API_VERSION = 'v1' as const;
 export const API_PATHS = { snapshot: '/api/v1/ledger', commands: '/api/v1/ledger/commands' } as const;
@@ -22,6 +23,10 @@ export type RuleCommand =
   | { type: 'create'; rule: RuleInput; selected: string[] }
   | { type: 'edit'; rule: RuleInput }
   | { type: 'pause' | 'resume' | 'delete'; id: string };
+export type BudgetCommand =
+  | { action: 'create'; id: string; draft: BudgetDraft }
+  | { action: 'edit'; id: string; config: BudgetConfiguration; schedule?: BudgetSchedule }
+  | { action: 'stop' | 'delete'; id: string };
 export type LedgerCommand =
   | { type: 'account.save'; id?: string; draft: AccountDraft }
   | { type: 'account.action'; id: string; action: 'archive' | 'restore' | 'delete' }
@@ -30,11 +35,13 @@ export type LedgerCommand =
   | { type: 'transaction.delete'; id: string }
   | { type: 'adjustment.save'; id: string; originalId?: string; account: string; delta: number; note: string }
   | { type: 'rule.action'; action: RuleCommand }
+  | { type: 'budget.action'; change: BudgetCommand }
   | { type: 'recurring.sync' };
 export type ApiError = { code: 'INVALID_BODY' | 'VALIDATION_FAILED' | 'NOT_FOUND' | 'CONFLICT'; message: string; fieldErrors?: Record<string, string> };
 export type LedgerSnapshot = {
   version: typeof API_VERSION; revision: number; businessDay: string;
   accounts: AccountDto[]; categories: CategoryDto[]; transactions: TransactionDto[]; rules: RuleDto[];
+  budgets: BudgetSeries[];
   recurringErrors: { id: string; message: string }[];
   balances: Record<string, number>; totals: { income: number; expense: number };
 };

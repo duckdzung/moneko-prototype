@@ -15,7 +15,7 @@ const router = createBrowserRouter([{
     { path: 'accounts', element: <RouteScreen screen="accounts" /> },
     { path: 'settings', element: <RouteScreen screen="settings" /> },
     { path: 'settings/categories', element: <RouteScreen screen="categories" /> },
-    { path: 'insights', element: <RouteScreen screen="overview" /> },
+    { path: 'insights', element: <RouteScreen screen="insights" /> },
     { path: '*', element: <RouteScreen screen="notFound" /> },
   ],
 }]);

@@ -19,6 +19,6 @@ export function viewForPath(path: string): AppView {
 export function pathForView(view: string): string | undefined {
   return Object.prototype.hasOwnProperty.call(routes, view) ? routes[view as keyof typeof routes] : undefined;
 }
-export type ScreenKey = 'overview' | 'history' | 'accounts' | 'settings' | 'categories' | 'notFound';
+export type ScreenKey = 'overview' | 'insights' | 'history' | 'accounts' | 'settings' | 'categories' | 'notFound';
 export type Screens = Record<ScreenKey, ReactNode>;
 
