@@ -6,7 +6,7 @@ import { DateInput } from '../business/DateInput';
 import { TransactionTypeSelector } from '../business/TransactionTypeSelector';
 import { TransactionRowView } from '../business/TransactionRowView';
 import { money } from '../business/money';
-import '../../components/generated/OverviewResponsive.css';
+import { productSurfaceClass } from '@/styles/product-surface';
 import { Alert, Button, Checkbox, IconButton, Input, Textarea } from './Controls';
 import { DialogSurface } from './DialogSurface';
 import '../../index.css';
@@ -38,7 +38,7 @@ export function Catalog() {
       <Button variant="primary" type="submit">Lưu mẫu</Button>
       <output aria-label="Số lần submit">{submits}</output>
     </form>
-    <section className={styles.group + ' mk'}>
+    <section className={styles.group + ' ' + productSurfaceClass}>
       <div style={{display:'grid',gap:'var(--mk-space-12)',width:'100%'}}>
         <h2>Financial controls</h2>
         <label>Số tiền mẫu<AmountInput digits={digits} onDigitsChange={setDigits} /></label>

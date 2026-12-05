@@ -1,0 +1,100 @@
+/* AccountSurface — migrated product-owned scope. Unlayered preserves the approved cascade; stable DOM class hooks are scoped locally. */
+:where(.scope) :global(.mk-accounts){display:grid;gap:var(--mk-space-24);max-width:960px;margin:0 auto}
+:where(.scope) :global(.mk-accounts-total){--mk-foreground-muted:var(--mk-foreground);display:flex;align-items:center;gap:var(--mk-space-16);border-radius:var(--mk-radius-card);background:var(--mk-surface-muted);padding:var(--mk-space-24);min-width:0}
+:where(.scope) :global(.mk-accounts-total) strong{font-size:var(--mk-size-display);line-height:1.25;font-weight:var(--mk-weight-display);overflow-wrap:anywhere}
+:where(.scope) :global(.mk-accounts-total) :global(.mk-eyebrow)>svg{margin-left:0}
+:where(.scope) :global(.mk-account-groups){display:grid;gap:var(--mk-space-16)}
+:where(.scope) :global(.mk-account-group){padding:var(--mk-space-16) var(--mk-space-24)}
+:where(.scope) :global(.mk-account-group-heading){display:flex;justify-content:space-between;align-items:center;gap:var(--mk-space-12);padding-bottom:var(--mk-space-12);border-bottom:1px solid var(--mk-border)}
+:where(.scope) :global(.mk-account-group-heading) h2{font-size:var(--mk-size-h3);line-height:var(--mk-line-h3)}
+:where(.scope) :global(.mk-account-group-heading)>div{min-width:0}
+:where(.scope) :global(.mk-account-group-heading)>strong{font-size:var(--mk-size-body);text-align:right;overflow-wrap:anywhere;max-width:52%}
+.scope :global(.mk-account-row){width:100%;display:flex;align-items:center;gap:var(--mk-space-12);text-align:left;min-height:64px;padding:var(--mk-space-12) 0;border-bottom:1px solid var(--mk-border)}
+.scope :global(.mk-account-row):last-child{border-bottom:0;padding-bottom:var(--mk-space-4)}
+.scope :global(.mk-account-row):hover{background:var(--mk-background)}
+.scope :global(.mk-account-row):focus-visible{outline-offset:-2px}
+:where(.scope) :global(.mk-account-row-name){flex:1;min-width:0;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-account-row)>strong{max-width:48%;text-align:right;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-account-chevron){flex-shrink:0;color:var(--mk-foreground-muted)}
+:where(.scope) :global(.mk-account-hero) h3{font-size:18px;font-weight:var(--mk-weight-heading);margin:0;text-align:center;overflow-wrap:anywhere;max-width:100%}
+:where(.scope) :global(.mk-account-hero) small{margin-top:0}
+:where(.scope) :global(.mk-account-detail) :global(.mk-section)>button{min-width:var(--mk-target);justify-content:center}
+:where(.scope) :global(.mk-account-detail) :global(.mk-message){margin:0}
+:where(.scope) :global(.mk-account-history){display:grid;gap:var(--mk-space-12)}
+:where(.scope) :global(.mk-account-history) :global(.mk-section) h2{font-size:var(--mk-size-h3);line-height:var(--mk-line-h3)}
+:where(.scope) :global(.mk-account-history) :global(.mk-section) small{white-space:nowrap}
+:where(.scope) :global(.mk-account-history-day)>h3{margin:0;padding:var(--mk-space-8) 0 var(--mk-space-4);font-size:var(--mk-size-caption);font-weight:var(--mk-weight-label);color:var(--mk-foreground-muted)}
+:where(.scope) :global(.mk-account-history-day) :global(.mk-row){min-height:56px;padding:var(--mk-space-8) 0}
+:where(.scope) :global(.mk-account-history-day) :global(.mk-row-money){max-width:46%;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-account-history-day) :global(.mk-row-money) b{white-space:normal}
+:where(.scope) :global(.mk-account-history) :global(.mk-history-empty){padding:20px var(--mk-space-8)}
+@media(max-width:1023px){:where(.scope) :global(.mk-accounts){gap:var(--mk-space-16)}:where(.scope) :global(.mk-accounts-total){padding:var(--mk-space-16)}:where(.scope) :global(.mk-account-group){padding:var(--mk-space-12) var(--mk-space-16)}}
+@media(max-width:767px){:where(.scope) :global(.mk-accounts-total) strong{font-size:clamp(22px,6vw,28px)}:where(.scope) :global(.mk-account-group-heading){gap:var(--mk-space-8)}.scope :global(.mk-account-row){gap:var(--mk-space-8)}:where(.scope) :global(.mk-account-row)>strong{font-size:13px}:where(.scope) :global(.mk-account-chevron){width:16px}:where(.scope) :global(.mk-account-history) :global(.mk-section){flex-wrap:wrap}}
+
+
+:where(.scope) :global(.mk-account-list-actions){display:flex;justify-content:flex-end}
+:where(.scope) :global(.mk-account-detail-header){position:relative;z-index:2;flex-shrink:0}
+:where(.scope) :global(.mk-account-detail-header) h2{min-width:0;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-account-header-actions){display:flex;align-items:center;gap:var(--mk-space-4);flex-shrink:0}
+:where(.scope) :global(.mk-account-overflow){position:relative}
+.scope :global(.mk-account-overflow-trigger),.scope :global(.mk-account-detail-close){display:flex;align-items:center;justify-content:center;width:var(--mk-target);min-width:var(--mk-target);height:var(--mk-target);padding:0;border-radius:var(--mk-radius-input);color:var(--mk-primary)}
+.scope :global(.mk-account-overflow-trigger):hover,.scope :global(.mk-account-overflow-trigger)[aria-expanded=true],.scope :global(.mk-account-detail-close):hover{background:var(--mk-background)}
+:where(.scope) :global(.mk-account-overflow-menu){position:absolute;top:calc(100% + 4px);right:0;z-index:3;width:224px;max-width:calc(100vw - 80px);padding:var(--mk-space-4);border:1px solid var(--mk-border);border-radius:var(--mk-radius-button);background:var(--mk-surface);box-shadow:0 8px 24px var(--mk-shadow-medium)}
+.scope :global(.mk-account-overflow-item){display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:var(--mk-target);padding:var(--mk-space-8) var(--mk-space-12);border-radius:var(--mk-radius-input);color:var(--mk-foreground);font-size:var(--mk-size-body);text-align:left;white-space:normal}
+.scope :global(.mk-account-overflow-item):hover,.scope :global(.mk-account-overflow-item):focus-visible{background:var(--mk-background)}
+:where(.scope) :global(.mk-account-overflow-item) svg{flex-shrink:0}
+:where(.scope) :global(.mk-account-form-preview){display:flex;align-items:center;gap:var(--mk-space-12);padding:var(--mk-space-12) var(--mk-space-16);background:var(--mk-background);border-radius:var(--mk-radius-button)}
+:where(.scope) :global(.mk-account-form-preview)>div{min-width:0;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-account-form) :global(.mk-section)>button{min-width:var(--mk-target);justify-content:center}
+:where(.scope) :global(.mk-account-picker){border:0;padding:0;margin:0;min-width:0}
+:where(.scope) :global(.mk-account-picker) legend{font-weight:var(--mk-weight-label);margin-bottom:var(--mk-space-8)}
+:where(.scope) :global(.mk-account-type-choices),:where(.scope) :global(.mk-account-icon-choices),:where(.scope) :global(.mk-account-color-choices){display:grid;gap:var(--mk-space-8)}
+:where(.scope) :global(.mk-account-type-choices){grid-template-columns:repeat(3,minmax(0,1fr))}
+:where(.scope) :global(.mk-account-icon-choices),:where(.scope) :global(.mk-account-color-choices){grid-template-columns:repeat(5,minmax(0,1fr))}
+.scope :global(.mk-account-picker) button{display:flex;align-items:center;justify-content:center;border:1px solid var(--mk-border);border-radius:var(--mk-radius-button);background:var(--mk-surface);min-height:var(--mk-target);padding:6px;color:var(--mk-foreground);min-width:0}
+.scope :global(.mk-account-picker) button:global(.chosen){border-color:var(--mk-primary);background:var(--mk-surface-muted);box-shadow:inset 0 0 0 1px var(--mk-primary)}
+:where(.scope) :global(.mk-account-type-choices) button{font-size:var(--mk-size-caption);overflow-wrap:anywhere}
+.scope :global(.mk-account-color-choices) button{padding:var(--mk-space-4)}
+:where(.scope) :global(.mk-account-color-choices) :global(.mk-icon){width:32px;height:32px;border-radius:50%}
+:where(.scope) :global(.mk-account-color-dot){width:12px;height:12px;border-radius:50%;background:currentColor}
+:where(.scope) :global(.mk-account-opening){display:flex;align-items:center;gap:var(--mk-space-8)}
+:where(.scope) :global(.mk-account-opening) input{min-width:0;flex:1}
+:where(.scope) :global(.mk-account-opening) span{color:var(--mk-foreground-muted);padding-right:var(--mk-space-8)}
+.scope :global(.mk-account-negative){display:flex;align-items:center;gap:var(--mk-space-8);min-height:var(--mk-target)}
+.scope :global(.mk-account-negative) input{width:20px;min-height:20px;accent-color:var(--mk-primary)}
+:where(.scope) :global(.mk-account-form) input:disabled{background:var(--mk-neutral-bg);color:var(--mk-foreground-muted)}
+:where(.scope) :global(.mk-account-lock){display:flex;gap:var(--mk-space-8);align-items:flex-start;font-size:var(--mk-size-caption);color:var(--mk-foreground-muted);background:var(--mk-background);padding:10px;border-radius:var(--mk-radius-input)}
+:where(.scope) :global(.mk-account-lock) svg{flex-shrink:0}
+@media(max-width:767px){:where(.scope) :global(.mk-account-list-actions) :global(.mk-primary){width:100%}:where(.scope) :global(.mk-account-type-choices),:where(.scope) :global(.mk-account-icon-choices),:where(.scope) :global(.mk-account-color-choices){gap:6px}}
+
+
+:where(.scope) :global(.mk-account-primary-actions){display:grid;gap:var(--mk-space-8)}
+.scope :global(.mk-account-adjust-action){display:flex;align-items:center;justify-content:center;gap:var(--mk-space-8);border:1px solid var(--mk-border);border-radius:var(--mk-radius-button);padding:10px var(--mk-space-16);color:var(--mk-primary);font-weight:var(--mk-weight-heading)}
+.scope :global(.mk-account-adjust-action):hover{background:var(--mk-background)}
+:where(.scope) :global(.mk-adjustment-form) :global(.mk-section)>button{min-width:var(--mk-target);justify-content:center}
+:where(.scope) :global(.mk-adjustment-account){display:flex;align-items:center;gap:var(--mk-space-12);background:var(--mk-background);border-radius:var(--mk-radius-button);padding:var(--mk-space-16)}
+:where(.scope) :global(.mk-adjustment-account)>div{flex:1;min-width:0;overflow-wrap:anywhere}
+:where(.scope) :global(.mk-adjustment-account) strong{display:block;font-size:var(--mk-size-h2);font-weight:var(--mk-weight-display);line-height:1.3}
+:where(.scope) :global(.mk-adjustment-preview){display:grid;gap:var(--mk-space-8);background:var(--mk-background);border-radius:var(--mk-radius-button);padding:var(--mk-space-16)}
+:where(.scope) :global(.mk-adjustment-preview)>div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--mk-space-12)}
+:where(.scope) :global(.mk-adjustment-preview)>div>span{color:var(--mk-foreground-muted);min-width:0}
+:where(.scope) :global(.mk-adjustment-preview) b,:where(.scope) :global(.mk-adjustment-preview) strong{text-align:right;overflow-wrap:anywhere;max-width:60%}
+:where(.scope) :global(.mk-adjustment-result){padding-top:var(--mk-space-12);border-top:1px solid var(--mk-border)}
+:where(.scope) :global(.mk-adjustment-result) strong{font-size:var(--mk-size-h2)}
+:where(.scope) :global(.mk-adjustment-form) :global(.mk-primary):disabled{cursor:not-allowed}
+
+
+.scope :global(.mk-account-overflow-item):global(.mk-account-destructive){color:var(--mk-danger);border-top:1px solid var(--mk-border)}
+:where(.scope) :global(.mk-account-archived){padding:var(--mk-space-12) var(--mk-space-16)}
+.scope :global(.mk-archived-trigger){display:flex;width:100%;align-items:center;gap:var(--mk-space-8);text-align:left;color:var(--mk-primary);font-weight:var(--mk-weight-heading)}
+:where(.scope) :global(.mk-archived-trigger) span{flex:1;min-width:0}
+:where(.scope) :global(.mk-account-confirm-actions){display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:var(--mk-space-8)}
+.scope :global(.mk-account-confirm-actions) button{border:1px solid var(--mk-border);border-radius:var(--mk-radius-button);min-height:var(--mk-target);padding:10px}
+.scope :global(.mk-account-confirm-actions) :global(.mk-delete-button){background:var(--mk-danger);color:var(--mk-on-danger);border-color:transparent}
+.scope :global(.mk-recurring) button:disabled{opacity:.55;cursor:not-allowed}
+
+
+.scope :global(.mk-account-primary-actions) button:disabled,.scope :global(.mk-types) button:disabled,.scope :global(.mk-recurring) button:disabled{opacity:.55;cursor:not-allowed}
+:where(.scope) :global(.mk-account-primary-actions)>small{color:var(--mk-foreground-muted);font-size:var(--mk-size-caption)}
+
+:where(.scope) :global(.mk-occurrence-history){display:grid;gap:6px}:where(.scope) :global(.mk-occurrence-history) h3{margin:0 0 6px}.scope :global(.mk-occurrence-link){display:flex;align-items:center;justify-content:space-between;gap:var(--mk-space-8);text-align:left;border:1px solid var(--mk-border);border-radius:var(--mk-radius-input);padding:var(--mk-space-8) var(--mk-space-12)}.scope :global(.mk-occurrence-link):hover{background:var(--mk-background)}:where(.scope) :global(.mk-occurrence-history) p{color:var(--mk-foreground-muted);padding:var(--mk-space-8) 0}:where(.scope) :global(.mk-recurring-error){background:var(--mk-warning-bg);color:var(--mk-warning);align-items:flex-start}:where(.scope) :global(.mk-recurring-error) small{color:inherit;overflow-wrap:anywhere}.scope :global(.mk-recurring-error) button{flex-shrink:0;font-weight:var(--mk-weight-heading);text-decoration:underline}

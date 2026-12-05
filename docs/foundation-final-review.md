@@ -51,3 +51,6 @@ User explicitly approved precisely the 20 legacy runtime roots and 5 toolchain v
 
 ## Transaction controller extraction
 Root no longer owns transaction form fields, fingerprint, dirty guard, create/edit/duplicate behavior or transaction focus lifecycle. Move them without changing command semantics into feature-local useTransactionController and typed TransactionForm; TransactionDetail was already extracted. Root remains one session + route composition, cross-feature account/adjustment and notices. Preserve one ledger snapshot, no new global state, no duplicate cache. Exact-head regression and visual verification required.
+
+## CSS bridge retirement candidate
+Five product-owned CSS Modules replace two old document-global export stylesheets; scope classes added only to app/boot/catalog product surfaces. Original cascade and DOM hooks preserved, dead month-label/custom-period selectors removed with static no-consumer guard. Local ownership is checked by CSS policy; intentional existing stable hooks occur only under module scope. No palette/Business Rule changes. Remaining shared primitives are local CSS Modules; no second theme. Verify exact visual differences, catalog, 112 E2E and rendered accessibility at final head.

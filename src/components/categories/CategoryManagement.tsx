@@ -13,7 +13,6 @@ import { Button, Input, Alert } from '../../shared/ui/Controls';
 import { DialogSurface } from '../../shared/ui/DialogSurface';
 import { allowDiscard } from '../../shared/business/discard';
 import { useDraftNavigation } from '../../shared/business/draft-navigation';
-import './CategoryManagement.css';
 import styles from './CategoryPage.module.css';
 
 export function SettingsEntry({ onCategories }: { onCategories: () => void }) {

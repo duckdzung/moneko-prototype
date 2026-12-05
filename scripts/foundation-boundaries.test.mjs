@@ -29,3 +29,10 @@ test('DUC-23: only bootstrap can import mock runtime from application source',()
 test('DUC-23: source filenames are unique on case-insensitive systems',()=>{
   const files=walk('src').map(f=>f.toLowerCase());assert.equal(new Set(files).size,files.length);
 });
+
+// Static guard complements full browser regression: retired period controls have no consumer.
+test('DUC-23: retired month/custom-period class hooks are not referenced',()=>{
+  const files=[...walk('src'),...walk('tests')].filter(f=>/\.(ts|tsx|js|mjs|html|css)$/.test(f));
+  const refs=files.filter(f=>/\b(?:mk-month-label|mk-period-custom)\b/.test(fs.readFileSync(f,'utf8')));
+  assert.deepEqual(refs,[]);
+});

@@ -1,4 +1,3 @@
-import '@/components/generated/OverviewResponsive.css';
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { normalizePath, pathForView, recurringPath, viewForPath } from './routes';
