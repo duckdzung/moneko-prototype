@@ -1,0 +1,62 @@
+name: DUC-23 foundation audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/foundation-audit.yml'
+      - 'scripts/foundation-audit.mjs'
+      - 'src/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'tsconfig*.json'
+      - 'tests/e2e/**'
+      - 'eslint.config.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - run: yarn install --frozen-lockfile --non-interactive
+      - run: yarn build
+      - name: Collect strict diagnostics, source references, exact lock graph and bundle
+        run: node scripts/foundation-audit.mjs
+      - name: Full locked Yarn advisory audit (zero findings required)
+        if: always()
+        run: |
+          mkdir -p foundation-evidence
+          set +e
+          yarn audit --json > foundation-evidence/yarn-audit.jsonl 2> foundation-evidence/yarn-audit.stderr
+          code=$?
+          set -e
+          printf '%s\n' "$code" > foundation-evidence/yarn-audit-exit.txt
+          tail -n 2 foundation-evidence/yarn-audit.jsonl
+          node --input-type=module -e 'import fs from "node:fs"; const rows=fs.readFileSync("foundation-evidence/yarn-audit.jsonl","utf8").trim().split("\n").map(JSON.parse); const s=rows.find(x=>x.type==="auditSummary")?.data; if(!s||Object.values(s.vulnerabilities).some(x=>x!==0)||rows.some(x=>x.type==="auditAdvisory")||fs.readFileSync("foundation-evidence/yarn-audit-exit.txt","utf8").trim()!=="0")throw Error("Full lock audit not clean or incomplete");'
+      - name: Verify pinned Playwright lock and advisory audit
+        if: always()
+        run: |
+          mkdir -p foundation-evidence
+          cp tests/e2e/package-lock.json foundation-evidence/playwright-package-lock.json
+          test "$(sha256sum tests/e2e/package-lock.json | cut -d' ' -f1)" = a97844df093a8542378be3b6bdf17b5e2e283f997e859d132a8bd8a815fe660d
+          npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+          npm audit --prefix tests/e2e --json > foundation-evidence/playwright-audit.json
+      - name: Verify unchanged app lock
+        if: always()
+        run: git diff --exit-code -- package.json yarn.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-audit-evidence
+          path: foundation-evidence/
+          if-no-files-found: error
+          retention-days: 7

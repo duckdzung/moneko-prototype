@@ -27,5 +27,5 @@ test('DUC-18: shared financial catalog preserves formatted digits, selection and
   await page.getByRole('button',{name:'Đồ uống',exact:true}).click();
   await expect(category).toContainText('Ăn uống / Đồ uống');
   await expect(page.getByRole('button',{name:'Chuyển khoản',exact:true})).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Xem chi tiết Đồ uống 45.000 ₫'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Xem chi tiết Đồ uống Tiền mặt · Mẫu −45.000 ₫',exact:true})).toBeVisible();
 });

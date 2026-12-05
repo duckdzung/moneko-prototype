@@ -11,4 +11,6 @@
 
 - Owner delegation (2026-12-04, Linear DUC-13): small scoped refactor PRs may be merged by the agent without another individual approval only after all applicable Quality Gates pass, exact reviewed head/base and tested tree verified, and no unapproved UX, Business Rules, dependency or accepted architecture change. Obtain explicit owner review for material changes, dependency adoption/removal, destructive actions, new architecture decisions or unresolved regression. Record evidence, rollback and limitations in PR/Linear. Never bypass gates.
 
-- DUC-22 candidate: use Axios only behind typed API services; Zod strict validation at HTTP boundaries without coercion; scoped Zustand session for confirmed ledger state, local form state and domain rules remain independent.
+- DUC-22 adopted stack: use Axios only behind typed API services; Zod strict validation at HTTP boundaries without coercion; scoped Zustand session for confirmed ledger state, local form state and domain rules remain independent.
+
+- Do not introduce generic export-theme palette variables. Product CSS uses `--mk-*` semantic roles; the named document reset compatibility colors are not product palette roles. Keep filenames unique on case-insensitive platforms.

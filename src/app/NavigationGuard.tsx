@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useBlocker, useBeforeUnload } from 'react-router';
+import type { BlockerFunction } from 'react-router';
 import { DraftNavigationContext } from '@/shared/business/draft-navigation';
 import type { ReadDraft, RegisterDraft } from '@/shared/business/draft-navigation';
 import { normalizePath } from './routes';
@@ -15,7 +16,7 @@ export function NavigationGuard({ children }: { children: ReactNode }) {
     const states = Array.from(drafts.current.values(), read => read());
     return { dirty: states.some(s => s.dirty), busy: states.some(s => s.busy) };
   }, []);
-  const blocker = useBlocker(useCallback(({currentLocation, nextLocation}) => {
+  const blocker = useBlocker(useCallback<BlockerFunction>(({currentLocation, nextLocation}) => {
     if (normalizePath(currentLocation.pathname) === normalizePath(nextLocation.pathname)) return false;
     const s = status();
     return s.dirty || s.busy;

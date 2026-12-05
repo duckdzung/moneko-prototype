@@ -45,12 +45,12 @@ test('DUC-15: responsive token mappings and migrated CSS color boundaries', () =
   assert.match(theme, /--breakpoint-mk-tablet:\s*48rem/);
   assert.match(theme, /--breakpoint-mk-desktop:\s*64rem/);
   for (const [name,value] of [['target','44px'],['sidebar-width','240px'],['bottom-nav-height','64px'],['dialog-width','480px'],['content-width','1280px']]) assert.equal(resolve('--mk-' + name),value);
-  for (const path of ['src/components/generated/OverviewResponsive.css','src/components/categories/CategoryManagement.css']) {
+  for (const path of ["src/styles/ProductBase.module.css","src/styles/TransactionSurface.module.css","src/styles/DetailRecurringSurface.module.css","src/styles/AccountSurface.module.css","src/styles/CategorySurface.module.css"]) {
     const css=read(path);
     assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch)\(/i);
     for (const m of css.matchAll(/var\((--mk-[\w-]+)\)/g)) resolve(m[1]);
   }
-  const overview=read('src/components/generated/OverviewResponsive.css');
+  const overview=["src/styles/ProductBase.module.css","src/styles/TransactionSurface.module.css","src/styles/DetailRecurringSurface.module.css","src/styles/AccountSurface.module.css"].map(read).join('\n');
   for (const pattern of [/max-width:767px/,/max-width:1023px/,/min-width:1024px/]) assert.match(overview,pattern);
   assert.match(read('src/index.css'), /@import '\.\/styles\/tokens\.css';/);
   assert.match(theme, /--color-mk-income:\s*var\(--mk-income\)/);

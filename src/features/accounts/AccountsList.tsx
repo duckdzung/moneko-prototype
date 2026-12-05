@@ -3,7 +3,7 @@ import { Button } from '@/shared/ui/Controls';
 import { Wallet, Plus, ChevronRight, ChevronDown, Archive } from 'lucide-react';
 import { accountGroups, accountTypeLabel } from '@/components/accounts/account-utils';
 import { money } from '@/shared/business/money';
-import { AccountDirectory, useAccountDirectory } from '@/components/accounts/account-directory';
+import { useAccountDirectory } from '@/components/accounts/account-directory';
 import { NekoMascot } from '@/shared/brand/Brand';
 
 export function AccountsList({ balances, total, onSelect, onAdd }: {
@@ -36,7 +36,7 @@ export function AccountsList({ balances, total, onSelect, onAdd }: {
             <div><h2>{group.label}</h2><small>{accounts.length} tài khoản</small></div>
             <strong className={subtotal < 0 ? 'redText' : ''}>{money(subtotal)}</strong>
           </div>
-          {accounts.map(a => <button type="button" className="mk-account-row" key={a.value} onClick={() => onSelect(a.value)} aria-label={'Xem tài khoản ' + a.label + ', số dư ' + money(balances[a.value] ?? 0)}>
+          {accounts.map(a => <button type="button" className="mk-account-row" key={a.value} onClick={() => onSelect(a.value)}><span className="sr-only">Xem tài khoản </span>
             <span className={'mk-icon ' + a.tone}><a.Icon size={22} /></span>
             <span className="mk-account-row-name"><b>{a.label}</b><small>Số dư hiện tại</small></span>
             <strong className={(balances[a.value] ?? 0) < 0 ? 'redText' : ''}>{money(balances[a.value] ?? 0)}</strong>

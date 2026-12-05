@@ -12,15 +12,8 @@ if (shouldSkipAnimations || isEditableMode) {
   MotionGlobalConfig.skipAnimations = true;
 }
 
-// Force light mode by removing dark class and preventing it from being added
+// The approved product is light-only; no competing dark theme or render mutation.
 document.documentElement.classList.remove('dark');
-
-// Override the system preference detection
-const forceLightMode = () => {
-  // Always set dark mode to false regardless of localStorage or system preference
-  document.documentElement.classList.toggle('dark', false // Force to false instead of checking localStorage or system preference
-  );
-};
 const addBrokenImageHandler = () => {
   document.addEventListener('error', function (e) {
     if (e.target instanceof HTMLImageElement) {
@@ -40,25 +33,17 @@ const addBrokenImageHandler = () => {
   }, true);
 };
 
-// Run immediately
-forceLightMode();
 addBrokenImageHandler();
-
-// Also run when the DOM is loaded to ensure it applies
-document.addEventListener('DOMContentLoaded', forceLightMode);
-
-// Override system preference changes
-const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-mediaQuery.addEventListener('change', forceLightMode);
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import { productSurfaceClass } from './styles/product-surface';
 import App from './App.tsx';
 import { bootstrapLedger } from './app/bootstrap-ledger';
 import { LedgerRuntimeContext } from './app/ledger-runtime';
 import { Button } from './shared/ui/Controls';
 const root=createRoot(document.getElementById('root')!);
 function boot(){
-  root.render(<main className="mk"><p role="status">Đang tải dữ liệu…</p></main>);
-  void bootstrapLedger().then(runtime=>root.render(<StrictMode><LedgerRuntimeContext.Provider value={runtime}><App /></LedgerRuntimeContext.Provider></StrictMode>)).catch(()=>root.render(<main className="mk"><h1>Không thể kết nối dữ liệu</h1><p role="alert">Kiểm tra cấu hình API hoặc kết nối mạng. Không tự động chuyển sang dữ liệu mẫu.</p><Button onClick={boot}>Thử lại</Button></main>));
+  root.render(<main className={productSurfaceClass}><p role="status">Đang tải dữ liệu…</p></main>);
+  void bootstrapLedger().then(runtime=>root.render(<StrictMode><LedgerRuntimeContext.Provider value={runtime}><App /></LedgerRuntimeContext.Provider></StrictMode>)).catch(()=>root.render(<main className={productSurfaceClass}><h1>Không thể kết nối dữ liệu</h1><p role="alert">Kiểm tra cấu hình API hoặc kết nối mạng. Không tự động chuyển sang dữ liệu mẫu.</p><Button onClick={boot}>Thử lại</Button></main>));
 }
 boot();

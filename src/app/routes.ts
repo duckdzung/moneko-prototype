@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useOutletContext } from 'react-router';
 
 export const routes = {
   'Tổng quan': '/',
@@ -23,8 +22,3 @@ export function pathForView(view: string): string | undefined {
 export type ScreenKey = 'overview' | 'history' | 'accounts' | 'settings' | 'categories' | 'notFound';
 export type Screens = Record<ScreenKey, ReactNode>;
 
-// Root owns the single ledger/controller. Only the matched screen mounts.
-export function RouteScreen({ screen }: { screen: ScreenKey }) {
-  const screens = useOutletContext<Screens>();
-  return <>{screens[screen]}</>;
-}

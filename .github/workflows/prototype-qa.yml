@@ -37,10 +37,12 @@ jobs:
         run: yarn build:mock
       - name: Lint
         run: yarn lint
+      - name: Import boundary and portable paths
+        run: node --test scripts/foundation-boundaries.test.mjs
       - name: CSS policy and formatting
         run: yarn lint:css
       - name: Install isolated Playwright tools
-        run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
+        run: npm ci --prefix tests/e2e --no-audit --no-fund
       - name: Install Chromium
         working-directory: tests/e2e
         run: npx playwright install --with-deps chromium

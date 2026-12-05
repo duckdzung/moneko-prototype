@@ -1,0 +1,60 @@
+name: DUC-23 rendered accessibility audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/accessibility-audit.yml'
+      - 'tests/e2e/foundation-accessibility*'
+      - 'src/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'index.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - run: yarn install --frozen-lockfile --non-interactive
+      - run: yarn test
+      - run: yarn build
+      - run: mv dist dist-real
+      - run: yarn build:mock
+      - run: npm ci --prefix tests/e2e --no-audit --no-fund
+      - name: Isolated axe-core audit tool (not an app dependency)
+        run: |
+          mkdir -p accessibility-evidence "$RUNNER_TEMP/moneko-axe"
+          cd "$RUNNER_TEMP/moneko-axe"
+          printf '%s\n' '{"private":true}' > package.json
+          version="$(npm view axe-core@latest version)"
+          npm install --save-exact --ignore-scripts --no-audit --no-fund "axe-core@$version"
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/accessibility-evidence/"
+          npm audit --json > "$GITHUB_WORKSPACE/accessibility-evidence/axe-audit.json"
+          echo "AXE_SCRIPT=$RUNNER_TEMP/moneko-axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+      - name: Install Chromium
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chromium
+      - name: Capture six viewport audits
+        run: npm --prefix tests/e2e test -- --config=foundation-accessibility.config.mjs
+      - name: Check tracked app dependency files unchanged
+        if: always()
+        run: git diff --exit-code -- package.json yarn.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rendered-accessibility-evidence
+          path: |
+            accessibility-evidence/
+            tests/e2e/foundation-accessibility-results/
+          if-no-files-found: error
+          retention-days: 7

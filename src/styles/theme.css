@@ -1,4 +1,4 @@
-/* Namespaced utilities; the legacy export theme remains unchanged in DUC-15. */
+/* Namespaced utilities from the approved Oat & Cocoa semantic tokens. */
 @theme inline {
   --color-mk-primary: var(--mk-primary);
   --color-mk-primary-hover: var(--mk-primary-hover);

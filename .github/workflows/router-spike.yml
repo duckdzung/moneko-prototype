@@ -25,13 +25,13 @@ jobs:
           cache: yarn
       - name: Install existing locked dependencies
         run: yarn install --frozen-lockfile --non-interactive
-      - name: Resolve exact candidate in disposable runner checkout
+      - name: Verify adopted exact router and toolchain
         run: |
           mkdir -p router-evidence
-          yarn add --exact --ignore-scripts --non-interactive react-router@7.18.7
-          node --input-type=module -e 'import fs from "node:fs"; const read=n=>JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json","utf8")); const r=read("react-router"); console.log(JSON.stringify({node:process.version,router:r.version,peerDependencies:r.peerDependencies,dependencies:r.dependencies,engines:r.engines,react:read("react").version,reactDom:read("react-dom").version,vite:read("vite").version,typescript:read("typescript").version},null,2)); if(r.version!=="7.18.7"||read("react").version!=="19.0.0"||read("react-dom").version!=="19.0.0"||read("vite").version!=="6.2.0"||read("typescript").version!=="5.7.3") process.exit(1)' | tee router-evidence/versions.json
+          node --input-type=module -e 'import fs from "node:fs"; const read=n=>JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json","utf8")); const r=read("react-router"); console.log(JSON.stringify({node:process.version,router:r.version,peerDependencies:r.peerDependencies,dependencies:r.dependencies,engines:r.engines,react:read("react").version,reactDom:read("react-dom").version,vite:read("vite").version,typescript:read("typescript").version},null,2)); if(r.version!=="7.18.7"||read("react").version!=="19.0.0"||read("react-dom").version!=="19.0.0"||read("vite").version!=="6.4.5"||read("typescript").version!=="5.7.3") process.exit(1)' | tee router-evidence/versions.json
           cp package.json yarn.lock router-evidence/
-          git diff -- package.json yarn.lock > router-evidence/lock.diff
+          test "$(git hash-object yarn.lock)" = 82942896b7955c8fe6abd197700a79f6d902a3ac
+          git diff --exit-code -- package.json yarn.lock
       - name: Audit isolated router runtime graph
         run: |
           mkdir -p /tmp/moneko-router-audit
@@ -46,7 +46,7 @@ jobs:
           yarn tsc --noEmit --skipLibCheck --strict --target ES2020 --module ESNext --moduleResolution bundler tests/router-spike/main.ts
           yarn vite build tests/router-spike
       - name: Install isolated Playwright
-        run: npm install --prefix tests/e2e --no-package-lock --no-audit --no-fund
+        run: npm ci --prefix tests/e2e --no-audit --no-fund
       - name: Install Chromium
         working-directory: tests/e2e
         run: npx playwright install --with-deps chromium

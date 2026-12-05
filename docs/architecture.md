@@ -47,3 +47,6 @@ DUC-14 baseline/ADRs -> 15 tokens/a11y -> 16 CSS/strictness -> 17 primitives -> 
 
 ## Review references
 Existing Linear DUC-13/14 research: https://react.dev/learn/thinking-in-react ; https://tailwindcss.com/docs/theme ; https://playwright.dev/docs/test-snapshots ; https://www.radix-ui.com/primitives/docs/overview/accessibility ; https://mswjs.io/docs/ ; https://www.w3.org/TR/WCAG22/ . These are design inputs; compatibility with exact locked versions remains unverified.
+
+### DUC-23 security and export cleanup — approved 2026-12-05
+Owner approved removal of the 20 unused export roots recorded in docs/foundation-final-review.md and adoption of exact Vite 6.4.5, ESLint/@eslint/js 9.39.5, typescript-eslint 8.74.0, @vitejs/plugin-react 4.7.0 after zero-advisory disposable candidate and all seven CI workflows passed at 5814309. Native controls/local form state and shared Zod schema remain the foundation; no Radix, CVA, RHF or Storybook installed. React 19, TS 5.7.3, Router 7.18.7, MSW 2.15.0, Axios 1.22.0, Zustand 5.0.3, Zod 4.6.7 retained. Final draft uses exact audited manifest/lock, not a blanket upgrade. No production or native release; final milestone review still required.

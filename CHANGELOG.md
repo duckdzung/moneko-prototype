@@ -79,3 +79,7 @@ Prototype only: mock/local state; no production persistence, sync or recurring s
 
 Baseline commit `2b1260a7a419c768cad840ce4e4903068e2e0099`, preserved. Overview, Quick Add, Transaction History and Recurring baseline.
 
+
+
+## Unreleased — Foundation final-review candidate
+DUC-22 adopted Axios 1.22.0/Zustand 5.0.3/Zod 4.6.7; DUC-23 strictness, reproducible QA, theme cleanup and accessibility/security candidates. No production release or milestone approval; see docs/foundation-final-review.md.
