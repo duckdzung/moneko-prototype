@@ -54,7 +54,7 @@ export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTrans
       {period.phase!=='ended'&&<Button disabled={blocked} onClick={()=>setForm(chosen.series.id)}>Chỉnh sửa ngân sách</Button>}
       {chosen.series.repeating&&<Button disabled={blocked} onClick={()=>{if(window.confirm('Dừng lặp lại ngân sách? Kỳ hiện tại và lịch sử vẫn được giữ.'))void changeLifecycle('stop');}}>Dừng lặp lại</Button>}
       <Button variant="danger" disabled={blocked} onClick={()=>{if(window.confirm('Xóa ngân sách và toàn bộ lịch sử các kỳ? Giao dịch và số dư không thay đổi. Không thể hoàn tác.'))void changeLifecycle('delete');}}>Xóa ngân sách</Button>
-      {error&&<Alert>{error}</Alert>
+      {error&&<Alert>{error}</Alert>}
       {chosen.periods.length>1&&<div className={styles.history}><h3>Lịch sử các kỳ</h3>{[...chosen.periods].reverse().map(p=><Button key={p.start} aria-pressed={period.start===p.start} onClick={()=>setHistoryStart(p.start)}>{prettyDate(p.start)} – {prettyDate(p.end)} · {money(p.spent)}</Button>)}</div>}
       <h3>Giao dịch liên quan</h3>
       {!period.transactionIds.length?<p className={styles.hint}>Chưa có chi tiêu trong kỳ này.</p>:<div className={styles.history}>{period.transactionIds.map(id=>{
