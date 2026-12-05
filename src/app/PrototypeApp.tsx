@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { normalizePath, pathForView, recurringPath, viewForPath } from './routes';
 import type { Screens } from './routes';
@@ -10,7 +10,7 @@ import type { PrototypeAccount, AccountInput } from '@/components/accounts/Accou
 import { getAccountDirectory, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
 import type { AccountAction } from '@/components/accounts/account-utils';
 import { categoryReferences } from '@/components/categories/category-utils';
-import { budgetCategoryReferences } from '@/domain/budget-lifecycle';
+import { budgetCategoryReferences, projectBudgetSeries } from '@/domain/budget-lifecycle';
 import type { CategoryChange } from '@/components/categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '@/components/categories/category-directory';
 import { isoDate } from '@/components/transactions/transaction-utils';
@@ -23,6 +23,7 @@ import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { NekoMascot } from '@/shared/brand/Brand';
 import { AppShell } from '@/app/AppShell';
 import { OverviewPage } from '@/features/overview/OverviewPage';
+import { BudgetsPage } from '@/features/budgets/BudgetsPage';
 import { History } from '@/features/transactions/History';
 import { TransactionDetail } from '@/features/transactions/TransactionDetail';
 import { AccountsList } from '@/features/accounts/AccountsList';
@@ -46,6 +47,8 @@ export const PrototypeApp = () => {
   const { accountOptions, accountLabel } = getAccountDirectory(accounts);
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
   const categoryRefs = categoryReferences(rows, rules, budgetCategoryReferences(snapshot.budgets,businessDay));
+  const budgetViews=useMemo(()=>snapshot.budgets.map(series=>({series,periods:projectBudgetSeries(series,snapshot.businessDay,snapshot.transactions,snapshot.categories)})),[snapshot]);
+  const overviewBudgets=budgetViews.flatMap(b=>b.periods.filter(p=>p.phase==='current')).sort((a,b)=>b.percent-a.percent).slice(0,3);
   const changeCategory = async (change: CategoryChange) => {
     const result=await execute({type:'category.change',change});
     return result.ok?'':result.error.message;
@@ -53,7 +56,7 @@ export const PrototypeApp = () => {
   const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
   const [currentYear, currentMonthNumber] = currentMonth.split('-');
-  const [message, setMessage] = useState(() => view === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
+  const [message, setMessage] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const selectedAccount = accounts.find(a => a.value === selectedAccountId);
   const [accountForm, setAccountForm] = useState<'create' | 'edit' | null>(null);
@@ -66,7 +69,7 @@ export const PrototypeApp = () => {
     const path = pathForView(v);
     if (!path) return;
     if (path === pathname) {
-      setMessage(notice === 'no-active-accounts' ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.' : v === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
+      setMessage(notice === 'no-active-accounts' ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.' : '');
       return;
     }
     void navigate(path, { state: notice ? { notice } : null });
@@ -135,7 +138,7 @@ export const PrototypeApp = () => {
     resetTransaction();
     setMessage(location.state?.notice === 'no-active-accounts' && !accountOptions.length
       ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.'
-      : view === 'Phân tích' ? 'Bản xem trước Overview · Phân tích sẽ được thiết kế tiếp.' : '');
+      : '');
   }, [pathname, view, location.state, accountOptions.length, resetTransaction]);
   useEffect(()=>{
     if(!mock)return;
@@ -157,7 +160,8 @@ export const PrototypeApp = () => {
     return () => clearTimeout(timer);
   }, [message]);
   const screens: Screens = {
-    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} show={show} selectTransaction={selectTransaction} />,
+    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} show={show} selectTransaction={selectTransaction} />,
+    insights: <BudgetsPage snapshot={snapshot} budgets={budgetViews} rows={rows} blocked={busy||writeBlocked} execute={execute} onSelectTransaction={selectTransaction} />,
     history: <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} tab={pathname === recurringPath ? 'recurring' : 'history'} onTabChange={tab => { const next = tab === 'recurring' ? recurringPath : '/transactions'; if (next !== pathname) void navigate(next); }} />,
     accounts: <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} />,
     settings: <SettingsEntry onCategories={() => show('Danh mục')} />,
