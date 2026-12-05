@@ -31,7 +31,7 @@ function assertWithin(text, budget, path) {
   }
 }
 // Exact value/count ceilings; removals are allowed, new colors require review.
-const legacyColors = {"oklch(1 0 0)":3,"oklch(0.145 0 0)":5,"oklch(0.205 0 0)":9,"oklch(0.985 0 0)":11,"oklch(0.97 0 0)":4,"oklch(0.556 0 0)":3,"oklch(0.577 0.245 27.325)":1,"oklch(0.922 0 0)":4,"oklch(0.708 0 0)":3,"oklch(0.646 0.222 41.116)":1,"oklch(0.6 0.118 184.704)":1,"oklch(0.398 0.07 227.392)":1,"oklch(0.828 0.189 84.429)":1,"oklch(0.769 0.188 70.08)":2,"oklch(0.269 0 0)":4,"oklch(0.704 0.191 22.216)":1,"oklch(1 0 0 / 10%)":2,"oklch(1 0 0 / 15%)":1,"oklch(0.488 0.243 264.376)":2,"oklch(0.696 0.17 162.48)":1,"oklch(0.627 0.265 303.9)":1,"oklch(0.645 0.246 16.439)":1,"#f9fafb":1,"#e5e7eb":1,"#1f2937":1,"#374151":1};
+const legacyColors = {}; // DUC-23: all reset/image colors centralized; no raw legacy color allowance remains.
 const brandColors = {"#80604b":10,"#b68e70":2,"#d8c1aa":3,"#f8f4ed":2,"#d9a99b":3,"#423329":2,"#d9a05b":3,"#694c39":2,"#ede1d3":2};
 const importantAllow = {
   "src/components/generated/OverviewResponsive.css": [

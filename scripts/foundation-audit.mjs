@@ -87,4 +87,4 @@ save('strict-diagnostics.json',diagnostics);
 const bundle=walk('dist').filter(x=>/\.(js|css|html)$/.test(x)).map(file=>{const bytes=fs.readFileSync(file);return {file,bytes:bytes.length,gzipBytes:gzipSync(bytes).length,sha256:createHash('sha256').update(bytes).digest('hex')};});
 save('bundle.json',{commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),node:process.version,files:bundle,measurement:'bytes and Node gzipSync defaults; compare Vite reported gzip separately'});
 console.log(JSON.stringify({sources:source.length,roots:roots.length,unresolved,missing:[...missing],strictDiagnostics:diagnostics.length,diagnostics,zeroIncoming:[...incoming].filter(([,v])=>!v.length).map(([f])=>path.relative(root,f)),bundle},null,2));
-if(missing.size||unresolved.length)process.exitCode=1;
+if(missing.size||unresolved.length||diagnostics.length)process.exitCode=1;

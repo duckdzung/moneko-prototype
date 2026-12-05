@@ -31,7 +31,7 @@ jobs:
       - run: yarn build
       - name: Collect strict diagnostics, source references, exact lock graph and bundle
         run: node scripts/foundation-audit.mjs
-      - name: Full locked Yarn advisory audit (evidence, disposition required)
+      - name: Full locked Yarn advisory audit (zero findings required)
         if: always()
         run: |
           mkdir -p foundation-evidence
@@ -41,7 +41,7 @@ jobs:
           set -e
           printf '%s\n' "$code" > foundation-evidence/yarn-audit-exit.txt
           tail -n 2 foundation-evidence/yarn-audit.jsonl
-          echo "Audit exit $code; findings/registry errors require explicit disposition before final review."
+          node --input-type=module -e 'import fs from "node:fs"; const rows=fs.readFileSync("foundation-evidence/yarn-audit.jsonl","utf8").trim().split("\n").map(JSON.parse); const s=rows.find(x=>x.type==="auditSummary")?.data; if(!s||Object.values(s.vulnerabilities).some(x=>x!==0)||rows.some(x=>x.type==="auditAdvisory")||fs.readFileSync("foundation-evidence/yarn-audit-exit.txt","utf8").trim()!=="0")throw Error("Full lock audit not clean or incomplete");'
       - name: Verify pinned Playwright lock and advisory audit
         if: always()
         run: |
