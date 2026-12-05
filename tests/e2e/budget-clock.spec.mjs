@@ -34,7 +34,9 @@ test('DUC-9 AC-08/09/13: mock clock opens new month, history remains live, stopp
   page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
   await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
   await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
-  await page.clock.fastForward(31*24*60*60*1000);
+  // Playwright's timer implementation uses signed 32-bit delays; split the 31-day jump.
+  await page.clock.fastForward(16*24*60*60*1000);
+  await page.clock.fastForward(15*24*60*60*1000);
   await expect(card(page)).toContainText('Đã kết thúc');
   await expect(card(page)).toContainText('01/01/2027 – 31/01/2027');
   await card(page).getByRole('button',{name:/Chi tiết/}).click();

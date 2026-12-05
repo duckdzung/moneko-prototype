@@ -72,3 +72,41 @@ test('DUC-9 archived selected account remains a filter for historical expenses',
  ok(store,{type:'adjustment.save',id:'zero-cash',account:'cash-1',delta:-initial.balances['cash-1'],note:'Synthetic zero'});
  const s=ok(store,{type:'account.action',id:'cash-1',action:'archive'});assert.equal(view(s)[0].spent,130000);
 });
+
+const remove=(id='b1')=>({type:'budget.action',change:{action:'delete',id}});
+const reschedule=(schedule,config={name:'Ăn uống',limit:150000,filter:draft.filter})=>({type:'budget.action',change:{action:'edit',id:'b1',config,schedule}});
+test('DUC-9 approved AC-07: delete entire series including history, never touch ledger transactions/balances/other budgets',()=>{
+ const {store,setDay}=fixture();ok(store,create());ok(store,create('other'));setDay('2027-02-01');ok(store,{type:'recurring.sync'});
+ const before=store.read();assert.equal(before.budgets[0].periods.length,3);
+ const next=ok(store,remove());assert.deepEqual(next.budgets,[before.budgets[1]]);
+ for(const key of ['transactions','balances','totals','accounts','categories','rules','recurringErrors'])assert.deepEqual(next[key],before[key]);
+ bad(store,remove(),'NOT_FOUND');
+});
+test('DUC-9 approved AC-07/13: reject overlapping calendar schedule; permit later custom dates and preserve immutable history',()=>{
+ const {store,setDay}=fixture();ok(store,create());setDay('2027-02-05');const before=ok(store,{type:'recurring.sync'});
+ bad(store,reschedule({cycle:'year'}),'VALIDATION_FAILED');
+ const next=ok(store,reschedule({cycle:'custom',custom:{start:'2027-02-01',end:'2027-03-03'}}));
+ assert.deepEqual(next.budgets[0].periods.slice(0,-1),before.budgets[0].periods.slice(0,-1));
+ assert.equal(next.budgets[0].cycle,'custom');assert.equal(next.budgets[0].repeating,false);
+ assert.deepEqual(next.transactions,before.transactions);assert.deepEqual(next.balances,before.balances);
+ setDay('2027-04-01');assert.equal(ok(store,{type:'recurring.sync'}).budgets[0].periods.length,3);
+});
+test('DUC-9 approved AC-12: explicit unused account reference blocks delete; all scope and archive unaffected',()=>{
+ const {store}=fixture();const created=store.execute({type:'account.save',draft:{label:'Unused',type:'cash',openingBalance:0,icon:'Banknote',tone:'green',note:''}});assert.equal(created.ok,true);
+ const id=created.accountId,del={type:'account.action',id,action:'delete'};
+ ok(store,create('b1',{filter:{accounts:selected(id),categories:all}}));bad(store,del,'VALIDATION_FAILED');
+ ok(store,{type:'account.action',id,action:'archive'});ok(store,edit({name:'All',limit:1000,filter:{accounts:all,categories:all}}));
+ const s=ok(store,del);assert.equal(s.accounts.some(a=>a.id===id),false);assert.equal(s.budgets.length,1);
+});
+test('DUC-9 approved AC-12/13: historical selected account reference remains until budget deletion',()=>{
+ const {store,setDay}=fixture();const created=store.execute({type:'account.save',draft:{label:'Unused historical',type:'cash',openingBalance:0,icon:'Banknote',tone:'green',note:''}});assert.equal(created.ok,true);
+ const id=created.accountId,del={type:'account.action',id,action:'delete'};
+ ok(store,create('b1',{filter:{accounts:selected(id),categories:all}}));setDay('2027-01-02');ok(store,{type:'recurring.sync'});
+ ok(store,edit({name:'All',limit:1000,filter:{accounts:all,categories:all}}));bad(store,del,'VALIDATION_FAILED');
+ ok(store,remove());assert.equal(ok(store,del).accounts.some(a=>a.id===id),false);
+});
+test('DUC-9 schedule schema rejects malformed and noncanonical last periods',()=>{
+ const {store}=fixture();const initial=ok(store,create());
+ for(const schedule of [{cycle:'custom'},{cycle:'week',custom:{start:'2026-12-01',end:'2026-12-31'}},{cycle:'custom',custom:{start:'2026-12-31',end:'2026-12-01'}}])bad(store,reschedule(schedule),'INVALID_BODY');
+ const invalid=structuredClone(initial);invalid.budgets[0].periods[0].end='2026-12-30';assert.equal(isLedgerSnapshot(invalid),false);
+});

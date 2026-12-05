@@ -77,3 +77,17 @@ test('DUC-9 configuration snapshots do not alias caller scope arrays or later pe
   const next=advanceBudgetSeries(edited,'2027-01-01');
   assert.notEqual(next.periods[0].filter.categories.ids,next.periods[1].filter.categories.ids);
 });
+
+test('DUC-9 approved schedule edit: current canonical calendar change recalculates usage, next period follows new cycle',()=>{
+ const initial=create(),edited=editActiveBudgetConfiguration(initial,draft,'2026-12-15',{cycle:'week'});
+ assert.deepEqual(edited.periods.map(p=>[p.start,p.end]),[['2026-12-14','2026-12-20']]);
+ const next=advanceBudgetSeries(edited,'2026-12-21');assert.equal(next.periods[1].start,'2026-12-21');
+ assert.equal(projectBudgetSeries(edited,'2026-12-15',[row('outside','2026-12-02'),row('inside','2026-12-16')],categories)[0].spent,100);
+});
+test('DUC-9 approved schedule edit: upcoming custom period editable, ended immutable, stopped repeat stays stopped',()=>{
+ const upcoming=create({cycle:'custom',repeating:false,custom:{start:'2027-01-01',end:'2027-01-10'}});
+ const edited=editActiveBudgetConfiguration(upcoming,draft,'2026-12-15',{cycle:'custom',custom:{start:'2027-01-02',end:'2027-01-12'}});
+ assert.equal(edited.periods[0].start,'2027-01-02');assert.throws(()=>editActiveBudgetConfiguration(edited,draft,'2027-02-01'),RangeError);
+ const stopped=stopBudgetRepeat(create(),'2026-12-15');
+ const next=editActiveBudgetConfiguration(stopped,draft,'2026-12-15',{cycle:'week'});assert.equal(next.repeating,false);assert.equal(next.stopped,true);
+});

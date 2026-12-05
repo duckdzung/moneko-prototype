@@ -10,7 +10,7 @@ import type { PrototypeAccount, AccountInput } from '@/components/accounts/Accou
 import { getAccountDirectory, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
 import type { AccountAction } from '@/components/accounts/account-utils';
 import { categoryReferences } from '@/components/categories/category-utils';
-import { budgetCategoryReferences, projectBudgetSeries } from '@/domain/budget-lifecycle';
+import { budgetCategoryReferences, budgetAccountDeleteReason, projectBudgetSeries } from '@/domain/budget-lifecycle';
 import type { CategoryChange } from '@/components/categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '@/components/categories/category-directory';
 import { isoDate } from '@/components/transactions/transaction-utils';
@@ -78,7 +78,7 @@ export const PrototypeApp = () => {
     accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen:!!adjustment,setMessage,
     onNoActiveAccounts:()=>show('Tài khoản','no-active-accounts'),
   });
-  const actionReason = (action: AccountAction, a: PrototypeAccount) => accountActionReason(action, a.value, balances[a.value] ?? 0, rows, rules);
+  const actionReason = (action: AccountAction, a: PrototypeAccount) => accountActionReason(action, a.value, balances[a.value] ?? 0, rows, rules)||(action==='delete'?budgetAccountDeleteReason(snapshot.budgets,a.value):'');
   const confirmAccountAction = async () => {
     if (isBusy() || !accountAction || !selectedAccount || actionReason(accountAction, selectedAccount)) return;
     const id = selectedAccount.value;

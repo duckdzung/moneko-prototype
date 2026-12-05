@@ -15,6 +15,7 @@ export type BudgetSeries = {
   stopped?: true;
   periods: readonly BudgetPeriodRecord[];
 };
+export type BudgetSchedule = { cycle: BudgetCycle; custom?: BudgetPeriod };
 export type BudgetDraft = BudgetConfiguration & {
   cycle: BudgetCycle;
   repeating: boolean;
@@ -61,14 +62,29 @@ export function advanceBudgetSeries(series: BudgetSeries,businessDay: string): B
   return {...series,periods:[...series.periods,...added]};
 }
 
-// Resolve elapsed periods first, then change only the active period's
-// name/limit/filter. Cycle/date changes require a separate reviewed operation.
-export function editActiveBudgetConfiguration(series: BudgetSeries,config: BudgetConfiguration,businessDay: string): BudgetSeries {
+// Ended periods are immutable. Replace only the last current/upcoming period;
+// changing its calendar/custom dates must preserve ordered, nonoverlapping history.
+export function editActiveBudgetConfiguration(series: BudgetSeries,config: BudgetConfiguration,businessDay: string,schedule?: BudgetSchedule): BudgetSeries {
   const advanced=advanceBudgetSeries(series,businessDay);
   const last=advanced.periods[advanced.periods.length-1];
-  if(businessDay<last.start||businessDay>last.end)throw new RangeError('Không có kỳ ngân sách đang diễn ra.');
-  const next={...last,...copyConfiguration(config)};
-  return {...advanced,periods:[...advanced.periods.slice(0,-1),next]};
+  if(businessDay>last.end)throw new RangeError('Không thể chỉnh sửa kỳ ngân sách đã kết thúc.');
+  const cycle=schedule?.cycle??advanced.cycle;
+  if(schedule&&cycle!=='custom'&&schedule.custom!==undefined)throw new RangeError('Ngày tùy chỉnh không áp dụng cho chu kỳ lịch.');
+  const period=schedule?budgetPeriod(cycle,businessDay,schedule.custom):{start:last.start,end:last.end};
+  const history=advanced.periods.slice(0,-1);
+  const previous=history[history.length-1];
+  if(previous&&period.start<=previous.end)throw new RangeError('Kỳ mới chồng lấn hoặc đứng trước kỳ đã kết thúc. Hãy tạo ngân sách mới.');
+  const next={...period,...copyConfiguration(config)};
+  return {...advanced,cycle,repeating:cycle==='custom'?false:advanced.repeating,periods:[...history,next]};
+}
+
+// Explicit account references, including frozen historical filters. All-account
+// scope is dynamic and does not block deletion. Archive policy is unchanged.
+export function budgetAccountDeleteReason(budgets: readonly BudgetSeries[],accountId: string): string {
+  const references=budgets.filter(b=>b.periods.some(p=>p.filter.accounts.mode==='selected'&&p.filter.accounts.ids.includes(accountId)));
+  if(!references.length)return '';
+  const names=[...new Set(references.map(b=>b.periods[b.periods.length-1].name))];
+  return 'Tài khoản còn được ngân sách tham chiếu: '+names.join('; ')+'. Đổi phạm vi ngân sách trước khi xóa. Nếu còn tham chiếu ở kỳ đã kết thúc, hãy lưu trữ tài khoản hoặc xóa ngân sách liên quan.';
 }
 
 export function stopBudgetRepeat(series: BudgetSeries,businessDay: string): BudgetSeries {

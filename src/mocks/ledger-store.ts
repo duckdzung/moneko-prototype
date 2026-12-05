@@ -9,7 +9,7 @@ import type { TransactionDraft, TransactionRowData } from '../components/transac
 import { applyRecurringAction, processRecurring } from '../components/recurring/recurring-utils.js';
 import type { RecurringAction, RecurringContext, Rule } from '../components/recurring/recurring-utils.js';
 import { createFixture } from './fixtures.js';
-import { advanceBudgetSeries, budgetCategoryReferences, createBudgetSeries, editActiveBudgetConfiguration, stopBudgetRepeat } from '../domain/budget-lifecycle.js';
+import { advanceBudgetSeries, budgetCategoryReferences, budgetAccountDeleteReason, createBudgetSeries, editActiveBudgetConfiguration, stopBudgetRepeat } from '../domain/budget-lifecycle.js';
 import type { BudgetSeries, BudgetConfiguration } from '../domain/budget-lifecycle.js';
 
 type StoredRow = TransactionRowData & { kind: TransactionDto['kind']; name: string; icon: string };
@@ -46,7 +46,7 @@ function advanceBudgets(s: StoreState,today: string): StoreState {
 function budgetScopeError(s: StoreState,config: BudgetConfiguration,previous?: BudgetConfiguration): string {
   // Existing historical selections can be retained even if archived. New selected
   // category IDs must be active expense categories. Accounts are read-only filters.
-  if(config.filter.accounts.mode==='selected'&&config.filter.accounts.ids.some(id=>!s.accounts.some(a=>a.value===id)&&!(previous?.filter.accounts.mode==='selected'&&previous.filter.accounts.ids.includes(id))))return 'Tài khoản ngân sách không còn tồn tại.';
+  if(config.filter.accounts.mode==='selected'&&config.filter.accounts.ids.some(id=>!s.accounts.some(a=>a.value===id)))return 'Tài khoản ngân sách không còn tồn tại.';
   if(config.filter.categories.mode==='selected'&&config.filter.categories.ids.some(id=>!s.categories.some(c=>c.id===id&&c.type==='expense')||(!isCategoryActive(s.categories,id)&&!(previous?.filter.categories.mode==='selected'&&previous.filter.categories.ids.includes(id)))))return 'Chọn danh mục chi tiêu đang hoạt động.';
   return '';
 }
@@ -67,7 +67,7 @@ function apply(s: StoreState,c: LedgerCommand,today: string): Applied {
       const a=s.accounts.find(a=>a.value===c.id);
       if(!a)return fail('Tài khoản không còn tồn tại.','NOT_FOUND');
       if(c.action==='archive'&&a.archived||c.action==='restore'&&!a.archived)return fail('Trạng thái tài khoản không hợp lệ.');
-      const reason=accountActionReason(c.action,a.value,calculateBalances(s.rows,s.accounts)[a.value],s.rows,s.rules);
+      const reason=accountActionReason(c.action,a.value,calculateBalances(s.rows,s.accounts)[a.value],s.rows,s.rules)||(c.action==='delete'?budgetAccountDeleteReason(s.budgets,a.value):'');
       if(reason)return fail(reason);
       const accounts=c.action==='delete'?s.accounts.filter(x=>x.value!==a.value):s.accounts.map(x=>x.value===a.value?{...x,archived:c.action==='archive'}:x);
       return {state:{...s,accounts}};
@@ -117,9 +117,10 @@ function apply(s: StoreState,c: LedgerCommand,today: string): Applied {
         return {state:{...s,budgets:[...s.budgets,createBudgetSeries(change.id,change.draft,today)],businessDay:today}};
       }
       if(!old)return fail('Ngân sách không còn tồn tại.','NOT_FOUND');
+      if(change.action==='delete')return {state:{...s,budgets:s.budgets.filter(b=>b!==old),businessDay:today}};
       if(change.action==='edit'){
         const reason=budgetScopeError(s,change.config,old.periods[old.periods.length-1]);if(reason)return fail(reason);
-        const next=editActiveBudgetConfiguration(old,change.config,today);
+        const next=editActiveBudgetConfiguration(old,change.config,today,change.schedule);
         return {state:{...s,budgets:s.budgets.map(b=>b===old?next:b),businessDay:today}};
       }
       const next=stopBudgetRepeat(old,today);

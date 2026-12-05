@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ApiError, CommandResult, LedgerCommand, LedgerSnapshot } from './contracts.js';
 import { validDate } from '../components/transactions/transaction-utils.js';
+import { budgetPeriod } from '../domain/budget.js';
 
 // JSON wire boundary: reject non-plain objects, unsafe property names and deeply
 // nested input before schema validation. Never coerce or mutate the caller's value.
@@ -48,13 +49,19 @@ const budgetPeriodSchema=z.strictObject({start:date,end:date}).refine(p=>p.start
 const budgetConfigurationSchema=z.strictObject({name:z.string().refine(v=>!!v.trim()),limit:positive,filter:budgetFilterSchema});
 export const budgetDraftSchema=budgetConfigurationSchema.extend({cycle:z.enum(['week','month','year','custom']),repeating:z.boolean(),custom:budgetPeriodSchema.optional()})
   .refine(b=>b.cycle==='custom'?!!b.custom&&!b.repeating:b.custom===undefined);
+const budgetScheduleSchema=z.strictObject({cycle:z.enum(['week','month','year','custom']),custom:budgetPeriodSchema.optional()}).refine(b=>b.cycle==='custom'?!!b.custom:b.custom===undefined);
 const budgetPeriodRecordSchema=budgetConfigurationSchema.extend({start:date,end:date}).refine(p=>p.start<=p.end);
 const budgetSeriesSchema=z.strictObject({id,cycle:z.enum(['week','month','year','custom']),repeating:z.boolean(),stopped:z.literal(true).optional(),periods:z.array(budgetPeriodRecordSchema).min(1)})
-  .refine(b=>!(b.stopped&&b.repeating)&&!(b.cycle==='custom'&&(b.repeating||b.periods.length!==1))&&b.periods.every((p,i)=>i===0||b.periods[i-1].end<p.start));
+  .refine(b=>{
+    if(b.stopped&&b.repeating||b.cycle==='custom'&&b.repeating||!b.periods.length||!b.periods.every((p,i)=>i===0||b.periods[i-1].end<p.start))return false;
+    if(b.cycle==='custom')return true;
+    const last=b.periods[b.periods.length-1];
+    try{const expected=budgetPeriod(b.cycle,last.start);return expected.start===last.start&&expected.end===last.end;}catch{return false;}
+  });
 const budgetCommandSchema=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('create'),id,draft:budgetDraftSchema}),
-  z.strictObject({action:z.literal('edit'),id,config:budgetConfigurationSchema}),
-  z.strictObject({action:z.literal('stop'),id}),
+  z.strictObject({action:z.literal('edit'),id,config:budgetConfigurationSchema,schedule:budgetScheduleSchema.optional()}),
+  z.strictObject({action:z.enum(['stop','delete']),id}),
 ]);
 export const ledgerCommandSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('account.save'),id:id.optional(),draft:accountDraftSchema}),

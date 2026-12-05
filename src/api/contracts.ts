@@ -2,7 +2,7 @@
 import type { CategoryRecord } from '../components/categories/category-utils.js';
 import type { AccountType } from '../components/accounts/account-utils.js';
 import type { Occurrence, Rule } from '../components/recurring/recurring-utils.js';
-import type { BudgetConfiguration, BudgetDraft, BudgetSeries } from '../domain/budget-lifecycle.js';
+import type { BudgetConfiguration, BudgetDraft, BudgetSeries, BudgetSchedule } from '../domain/budget-lifecycle.js';
 
 export const API_VERSION = 'v1' as const;
 export const API_PATHS = { snapshot: '/api/v1/ledger', commands: '/api/v1/ledger/commands' } as const;
@@ -25,8 +25,8 @@ export type RuleCommand =
   | { type: 'pause' | 'resume' | 'delete'; id: string };
 export type BudgetCommand =
   | { action: 'create'; id: string; draft: BudgetDraft }
-  | { action: 'edit'; id: string; config: BudgetConfiguration }
-  | { action: 'stop'; id: string };
+  | { action: 'edit'; id: string; config: BudgetConfiguration; schedule?: BudgetSchedule }
+  | { action: 'stop' | 'delete'; id: string };
 export type LedgerCommand =
   | { type: 'account.save'; id?: string; draft: AccountDraft }
   | { type: 'account.action'; id: string; action: 'archive' | 'restore' | 'delete' }
