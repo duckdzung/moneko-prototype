@@ -2,7 +2,7 @@
   .page { display:grid; gap:var(--mk-space-16); min-width:0; }
   .tabs { display:flex; gap:var(--mk-space-4); background:var(--mk-surface-muted); padding:var(--mk-space-4); border-radius:var(--mk-radius-button); margin-bottom:var(--mk-space-12); min-width:0; }
   .tabs button { flex:1; border-radius:var(--mk-radius-input); min-width:0; padding:0 var(--mk-space-8); }
-  .tabs button[aria-current=page],.tabs button[aria-pressed=true] { background:var(--mk-surface); color:var(--mk-primary-hover); font-weight:var(--mk-weight-heading); }
+  .tabs button[aria-current=page],.tabs button[aria-pressed=true] { font-weight:var(--mk-weight-heading); }
   .hint { color:var(--mk-foreground-muted); font-size:var(--mk-size-caption); overflow-wrap:anywhere; }
   .filters,.reportCard { display:grid; align-content:start; gap:var(--mk-space-12); min-width:0; }
   .filterTop,.dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--mk-space-12); }

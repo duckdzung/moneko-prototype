@@ -31,7 +31,8 @@ test('DUC-10 AC-01/02/03/04/07/12: Overview to Reports, exact totals and categor
  await expect(modal(page)).toContainText('45.000 ₫');
  await expect(modal(page).locator('[data-transaction-id]')).toHaveCount(1);
  await modal(page).locator('[data-transaction-id="seed-tx-1"]').click();
- await expect(modal(page)).toHaveAccessibleName('Chi tiết giao dịch');await close(page);
+ await expect(modal(page)).toHaveAccessibleName('Chi tiết giao dịch');
+ await modal(page).getByRole('button',{name:'Đóng chi tiết',exact:true}).click();await expect(modal(page)).toHaveCount(0);
  await expect(filters(page).getByLabel('Thời gian',{exact:true})).toHaveValue('month');
  await expect(category(page).getByRole('heading',{name:'Ăn uống',exact:true})).toBeVisible();
  await category(page).getByRole('button',{name:/Tất cả danh mục/}).click();
