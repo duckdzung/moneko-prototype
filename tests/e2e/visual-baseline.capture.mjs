@@ -48,6 +48,19 @@ test('capture approved seed views for review', async ({ page, browser }, info) =
   await page.getByRole('button', { name: /^Danh mục Quản lý/ }).click();
   await expect(heading('Danh mục')).toBeVisible();
   await shot('categories');
+    await nav('Phân tích');await expect(heading('Ngân sách')).toBeVisible();await shot('budgets-empty');
+    await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+    const budgetForm=page.getByRole('dialog',{name:'Thêm ngân sách'});await expect(budgetForm).toBeVisible();
+    await budgetForm.getByLabel('Tên ngân sách',{exact:true}).fill('Ăn uống');
+    await budgetForm.getByLabel('Hạn mức (VND)',{exact:true}).fill('150000');
+    await budgetForm.getByRole('radio',{name:'Chọn danh mục',exact:true}).check();
+    await budgetForm.getByRole('checkbox',{name:'Ăn uống',exact:true}).check();
+    await shot('budget-form');
+    await budgetForm.getByRole('button',{name:'Lưu ngân sách'}).click();await expect(budgetForm).toHaveCount(0);
+    await expect(page.getByRole('progressbar',{name:'Ăn uống'})).toBeVisible();await shot('budgets-active');
+    await page.locator('[data-budget-id]').getByRole('button',{name:/Chi tiết/}).click();
+    await expect(page.getByRole('dialog',{name:'Chi tiết ngân sách: Ăn uống'})).toBeVisible();await shot('budget-detail');
+
   const fontFiles = await Promise.all(fonts);
   expect(fontFiles.length, 'Record actual font bytes for repeatability').toBeGreaterThan(0);
   expect(errors).toEqual([]);

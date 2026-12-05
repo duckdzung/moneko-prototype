@@ -53,6 +53,19 @@ test('DUC-23 rendered accessibility evidence across seed screens and dialogs',as
     await page.keyboard.press('Escape');await dialog.getByRole('button',{name:'Đóng',exact:true}).click();await expect(dialog).toHaveCount(0);
     await page.getByRole('button',{name:'Định kỳ',exact:true}).click();await expect(heading('Giao dịch định kỳ')).toBeVisible();await scan('recurring');
     await page.getByRole('button',{name:'Cài đặt',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^Danh mục Quản lý/}).click();await expect(heading('Danh mục')).toBeVisible();await scan('categories');
+    await nav('Phân tích');await expect(heading('Ngân sách')).toBeVisible();await scan('budgets-empty');
+    await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+    const budgetForm=page.getByRole('dialog',{name:'Thêm ngân sách'});await expect(budgetForm).toBeVisible();
+    await budgetForm.getByLabel('Tên ngân sách',{exact:true}).fill('Ăn uống');
+    await budgetForm.getByLabel('Hạn mức (VND)',{exact:true}).fill('150000');
+    await budgetForm.getByRole('radio',{name:'Chọn danh mục',exact:true}).check();
+    await budgetForm.getByRole('checkbox',{name:'Ăn uống',exact:true}).check();
+    await scan('budget-form');
+    await budgetForm.getByRole('button',{name:'Lưu ngân sách'}).click();await expect(budgetForm).toHaveCount(0);
+    await expect(page.getByRole('progressbar',{name:'Ăn uống'})).toBeVisible();await scan('budgets-active');
+    await page.locator('[data-budget-id]').getByRole('button',{name:/Chi tiết/}).click();
+    await expect(page.getByRole('dialog',{name:'Chi tiết ngân sách: Ăn uống'})).toBeVisible();await scan('budget-detail');
+
     expect(errors).toEqual([]);
   }finally{
     await writeFile(info.outputPath('accessibility.json'),JSON.stringify({commit:process.env.GITHUB_SHA,platform:process.platform,node:process.version,browser:browser.version(),axeSha256:sha256,states,pageErrors:errors,limitations:'Automated axe WCAG tags and bounding-box measurement; 44px product target flags require context/spacing review. Not WCAG certification or real-device validation.'},null,2));

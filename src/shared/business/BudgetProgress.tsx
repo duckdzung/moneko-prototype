@@ -2,7 +2,7 @@ import { Wallet } from 'lucide-react';
 import type { BudgetPeriodView } from '@/domain/budget-lifecycle';
 import { money } from './money';
 
-export const budgetStatusLabel = (status: BudgetPeriodView['status']) => ({
+const budgetStatusLabel = (status: BudgetPeriodView['status']) => ({
   within:'Trong hạn mức',near:'Sắp đạt hạn mức',reached:'Đạt hạn mức',exceeded:'Vượt hạn mức',
 }[status]);
 export function BudgetProgress({period}:{period:BudgetPeriodView}){

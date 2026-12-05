@@ -1,0 +1,65 @@
+import {test,expect} from '@playwright/test';
+const nav=(page,name)=>page.locator('nav:visible').getByRole('button',{name,exact:true}).click();
+const modal=page=>page.getByRole('dialog');
+const card=page=>page.locator('[data-budget-id]').filter({has:page.getByText('QA Ăn uống',{exact:true})});
+async function openBudgets(page){
+  await nav(page,'Phân tích');await expect(page.getByRole('heading',{name:'Ngân sách',exact:true})).toBeVisible();
+}
+async function add(page,limit='150000'){
+  await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveAccessibleName('Thêm ngân sách');
+  await modal(page).getByLabel('Tên ngân sách',{exact:true}).fill('QA Ăn uống');
+  await modal(page).getByLabel('Hạn mức (VND)',{exact:true}).fill(limit);
+  await modal(page).getByRole('radio',{name:'Chọn tài khoản',exact:true}).check();
+  await modal(page).getByRole('checkbox',{name:'Tiền mặt',exact:true}).check();
+  await modal(page).getByRole('radio',{name:'Chọn danh mục',exact:true}).check();
+  await modal(page).getByRole('checkbox',{name:'Ăn uống',exact:true}).check();
+  await modal(page).getByRole('button',{name:'Lưu ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveCount(0);
+}
+test.beforeEach(async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-03T17:30:00Z'));
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.__budgetErrors=errors;
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Tổng quan',exact:true})).toBeVisible();
+});
+test.afterEach(async({page})=>expect(page.__budgetErrors??[]).toEqual([]));
+test('DUC-9: live budget scope, usage, overspend and Overview share a confirmed ledger',async({page})=>{
+  await expect(page.getByText('Chưa có ngân sách trong kỳ.',{exact:true})).toBeVisible();
+  await openBudgets(page);await add(page);
+  await expect(card(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await expect(card(page)).toContainText('Sắp đạt hạn mức');
+  await nav(page,'Tổng quan');await expect(page.getByRole('progressbar',{name:'QA Ăn uống'})).toBeVisible();
+  await page.getByRole('button',{name:'Thêm giao dịch',exact:true}).filter({visible:true}).first().click();
+  const tx=modal(page);
+  await tx.getByRole('combobox',{name:'Tài khoản',exact:true}).click();await tx.getByRole('option',{name:'Tiền mặt',exact:true}).click();
+  await tx.getByLabel('Số tiền',{exact:true}).fill('30000');
+  await tx.getByRole('button',{name:/^Danh mục /}).click();await tx.getByRole('textbox',{name:'Tìm danh mục'}).fill('Bữa ăn');await tx.getByRole('button',{name:'Bữa ăn',exact:true}).click();
+  await tx.getByLabel('Ghi chú (không bắt buộc)',{exact:true}).fill('QA budget overspend');
+  await tx.getByRole('button',{name:'Lưu giao dịch',exact:true}).click();await expect(tx).toHaveCount(0);
+  await expect(page.getByRole('progressbar',{name:'QA Ăn uống'})).toHaveAttribute('aria-valuetext',/Vượt hạn mức/);
+  await openBudgets(page);await expect(card(page)).toContainText('160.000 ₫ / 150.000 ₫');await expect(card(page)).toContainText('Vượt 10.000 ₫');
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await expect(modal(page).getByRole('heading',{name:'Giao dịch liên quan'})).toBeVisible();
+  await expect(modal(page).getByRole('button',{name:/Bữa ăn.*30\.000 ₫/})).toBeVisible();
+  await modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+  await modal(page).getByLabel('Hạn mức (VND)',{exact:true}).fill('200000');
+  await modal(page).getByRole('button',{name:'Lưu ngân sách'}).click();
+  await expect(modal(page)).toHaveAccessibleName('Chi tiết ngân sách: QA Ăn uống');
+  await expect(modal(page)).toContainText('160.000 ₫ / 200.000 ₫');
+  page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
+  await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
+  await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();await expect(card(page)).toContainText('Đã dừng lặp');
+  await page.reload();await expect(page.getByRole('heading',{name:'Ngân sách',exact:true})).toBeVisible();await expect(card(page)).toHaveCount(0);
+});
+test('DUC-9: explicit selection validation, custom period and unsaved form guard',async({page})=>{
+  await openBudgets(page);await page.getByRole('button',{name:'Thêm ngân sách',exact:true}).click();
+  const f=modal(page);await f.getByLabel('Tên ngân sách',{exact:true}).fill('QA Ăn uống');await f.getByLabel('Hạn mức (VND)',{exact:true}).fill('100000');
+  await f.getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
+  await expect(f.getByRole('checkbox',{name:'Lặp lại mỗi kỳ'})).toHaveCount(0);
+  await f.getByLabel('Từ ngày',{exact:true}).fill('2026-12-01');await f.getByLabel('Đến ngày',{exact:true}).fill('2026-12-31');
+  await f.getByRole('radio',{name:'Chọn danh mục',exact:true}).check();
+  await f.getByRole('button',{name:'Lưu ngân sách'}).click();await expect(f.getByRole('alert')).toContainText('Kiểm tra');
+  page.once('dialog',d=>d.dismiss());await f.getByRole('button',{name:'Đóng',exact:true}).click();await expect(f).toBeVisible();
+  await f.getByRole('radio',{name:'Tất cả danh mục',exact:true}).check();await f.getByRole('button',{name:'Lưu ngân sách'}).click();await expect(f).toHaveCount(0);
+  await expect(card(page)).toContainText('600.000 ₫ / 100.000 ₫');await expect(card(page)).toContainText('Một kỳ');
+});
