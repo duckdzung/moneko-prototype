@@ -21,12 +21,12 @@ const cycleLabels:Record<BudgetCycle,string>={week:'Tuần',month:'Tháng',year:
 function ScopeFields({label,scope,options,onChange}:{label:string;scope:BudgetScope;options:Option[];onChange:(v:BudgetScope)=>void}){
   const radio=useId();
   const selected=scope.mode==='selected'?scope.ids:[];
-  const retained=selected.filter(id=>!options.some(o=>o.id===id)).map(id=>({id,label:'Không còn tồn tại: '+id}));
+  const retained:Option[]=selected.filter(id=>!options.some(o=>o.id===id)).map(id=>({id,label:'Không còn tồn tại: '+id}));
   const toggle=(id:string)=>onChange({mode:'selected',ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   return <fieldset className={styles.fieldset}><legend>{label}</legend>
     <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='all'} onChange={()=>onChange(all)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Tất cả {label.toLocaleLowerCase('vi-VN')}</span></label>
     <label className={styles.option}><input type="radio" name={radio} checked={scope.mode==='selected'} onChange={()=>onChange({mode:'selected',ids:[]})} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Chọn {label.toLocaleLowerCase('vi-VN')}</span></label>
-    {scope.mode==='selected'&&<div className={styles.options}>{[...options,...retained].map(o=><label className={styles.option} key={o.id}><Checkbox checked={selected.includes(o.id)} disabled={'disabled' in o&&o.disabled&&!selected.includes(o.id)} onChange={()=>toggle(o.id)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>{o.label}</span></label>)}</div>}
+    {scope.mode==='selected'&&<div className={styles.options}>{[...options,...retained].map(o=><label className={styles.option} key={o.id}><Checkbox checked={selected.includes(o.id)} disabled={o.disabled===true&&!selected.includes(o.id)} onChange={()=>toggle(o.id)} style={{width:20,height:20,minHeight:20,padding:0}}/><span>{o.label}</span></label>)}</div>}
   </fieldset>;
 }
 type Props={snapshot:LedgerSnapshot;series?:BudgetSeries;blocked:boolean;onClose:()=>void;onSave:(change:BudgetCommand)=>Promise<string>};
