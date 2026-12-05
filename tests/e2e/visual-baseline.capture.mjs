@@ -60,6 +60,9 @@ test('capture approved seed views for review', async ({ page, browser }, info) =
     await expect(page.getByRole('progressbar',{name:'Ăn uống'})).toBeVisible();await shot('budgets-active');
     await page.locator('[data-budget-id]').getByRole('button',{name:/Chi tiết/}).click();
     await expect(page.getByRole('dialog',{name:'Chi tiết ngân sách: Ăn uống'})).toBeVisible();await shot('budget-detail');
+    await page.getByRole('dialog').getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+    await page.getByRole('dialog').getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
+    await shot('budget-edit-custom');
 
   const fontFiles = await Promise.all(fonts);
   expect(fontFiles.length, 'Record actual font bytes for repeatability').toBeGreaterThan(0);

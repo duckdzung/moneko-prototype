@@ -65,6 +65,9 @@ test('DUC-23 rendered accessibility evidence across seed screens and dialogs',as
     await expect(page.getByRole('progressbar',{name:'Ăn uống'})).toBeVisible();await scan('budgets-active');
     await page.locator('[data-budget-id]').getByRole('button',{name:/Chi tiết/}).click();
     await expect(page.getByRole('dialog',{name:'Chi tiết ngân sách: Ăn uống'})).toBeVisible();await scan('budget-detail');
+    await page.getByRole('dialog').getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+    await page.getByRole('dialog').getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
+    await scan('budget-edit-custom');
 
     expect(errors).toEqual([]);
   }finally{

@@ -30,7 +30,15 @@ export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTrans
   const active=budgets.filter(b=>b.periods[b.periods.length-1]?.phase==='current').sort((a,b)=>(b.periods[b.periods.length-1]?.percent??0)-(a.periods[a.periods.length-1]?.percent??0));
   const other=budgets.filter(b=>b.periods[b.periods.length-1]?.phase!=='current');
   const edited=budgets.find(b=>b.series.id===form)?.series;
-  const stop=async()=>{if(!chosen||blocked||stopLock.current)return;stopLock.current=true;setStopping(true);setError('');try{setError(await save({action:'stop',id:chosen.series.id}));}finally{stopLock.current=false;setStopping(false);}};
+  const changeLifecycle=async(action:'stop'|'delete')=>{
+    if(!chosen||blocked||stopLock.current)return;
+    stopLock.current=true;setStopping(true);setError('');
+    try{
+      const message=await save({action,id:chosen.series.id});
+      if(message)setError(message);
+      else if(action==='delete'){setDetail(null);setHistoryStart(null);}
+    }finally{stopLock.current=false;setStopping(false);}
+  };
   const renderCard=(b:BudgetView)=>{
     const p=b.periods[b.periods.length-1];
     return <section key={b.series.id} className="mk-card" data-budget-id={b.series.id}><BudgetProgress period={p}/><div className={styles.cardFooter}><span>{prettyDate(p.start)} – {prettyDate(p.end)} · {p.phase==='upcoming'?'Sắp tới':p.phase==='ended'?'Đã kết thúc':b.series.stopped?'Đã dừng lặp':b.series.repeating?'Lặp lại':'Một kỳ'}</span><Button onClick={()=>show(b.series.id)}>Chi tiết <ChevronRight size={16}/></Button></div></section>;
@@ -43,9 +51,10 @@ export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTrans
       <div className="mk-section"><h2>Chi tiết ngân sách</h2><IconButton aria-label="Đóng" onClick={()=>setDetail(null)}><X size={20}/></IconButton></div>
       <BudgetProgress period={period}/><p>{prettyDate(period.start)} – {prettyDate(period.end)}</p>
       <p className={styles.hint}>{chosen.series.stopped?'Đã dừng lặp lại':chosen.series.repeating?'Lặp lại mỗi kỳ':'Không lặp lại'}</p>
-      {period.phase==='current'&&<Button disabled={blocked} onClick={()=>setForm(chosen.series.id)}>Chỉnh sửa ngân sách</Button>}
-      {chosen.series.repeating&&<Button disabled={blocked} onClick={()=>{if(window.confirm('Dừng lặp lại ngân sách? Kỳ hiện tại và lịch sử vẫn được giữ.'))void stop();}}>Dừng lặp lại</Button>}
-      {error&&<Alert>{error}</Alert>}
+      {period.phase!=='ended'&&<Button disabled={blocked} onClick={()=>setForm(chosen.series.id)}>Chỉnh sửa ngân sách</Button>}
+      {chosen.series.repeating&&<Button disabled={blocked} onClick={()=>{if(window.confirm('Dừng lặp lại ngân sách? Kỳ hiện tại và lịch sử vẫn được giữ.'))void changeLifecycle('stop');}}>Dừng lặp lại</Button>}
+      <Button variant="danger" disabled={blocked} onClick={()=>{if(window.confirm('Xóa ngân sách và toàn bộ lịch sử các kỳ? Giao dịch và số dư không thay đổi. Không thể hoàn tác.'))void changeLifecycle('delete');}}>Xóa ngân sách</Button>
+      {error&&<Alert>{error}</Alert>
       {chosen.periods.length>1&&<div className={styles.history}><h3>Lịch sử các kỳ</h3>{[...chosen.periods].reverse().map(p=><Button key={p.start} aria-pressed={period.start===p.start} onClick={()=>setHistoryStart(p.start)}>{prettyDate(p.start)} – {prettyDate(p.end)} · {money(p.spent)}</Button>)}</div>}
       <h3>Giao dịch liên quan</h3>
       {!period.transactionIds.length?<p className={styles.hint}>Chưa có chi tiêu trong kỳ này.</p>:<div className={styles.history}>{period.transactionIds.map(id=>{

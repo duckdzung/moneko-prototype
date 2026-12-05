@@ -83,3 +83,24 @@ test('DUC-9 AC-05/07: edit and delete linked expense recalculates confirmed budg
   await expect(card(page)).toContainText('85.000 ₫ / 150.000 ₫');
   await expect(card(page)).toContainText('Trong hạn mức');
 });
+
+test('DUC-9 AC-07: reschedule current budget and delete after confirmation, transactions unaffected',async({page})=>{
+  await openBudgets(page);await add(page);
+  await card(page).getByRole('button',{name:/Chi tiết/}).click();
+  await modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+  await modal(page).getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
+  await modal(page).getByLabel('Từ ngày',{exact:true}).fill('2026-12-04');
+  await modal(page).getByLabel('Đến ngày',{exact:true}).fill('2026-12-04');
+  await modal(page).getByRole('button',{name:'Lưu ngân sách'}).click();
+  await expect(modal(page)).toHaveAccessibleName('Chi tiết ngân sách: QA Ăn uống');
+  await expect(modal(page)).toContainText('04/12/2026 – 04/12/2026');
+  await expect(modal(page)).toContainText('130.000 ₫ / 150.000 ₫');
+  await expect(modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true})).toHaveCount(0);
+  page.once('dialog',d=>d.dismiss());await modal(page).getByRole('button',{name:'Xóa ngân sách',exact:true}).click();await expect(modal(page)).toBeVisible();
+  page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Xóa ngân sách',exact:true}).click();
+  await expect(modal(page)).toHaveCount(0);await expect(card(page)).toHaveCount(0);
+  await nav(page,'Tổng quan');await expect(page.getByText('Chưa có ngân sách trong kỳ.',{exact:true})).toBeVisible();
+  await nav(page,'Giao dịch');await page.getByRole('textbox',{name:'Tìm ghi chú'}).fill('Cà phê sáng');
+  await expect(page.locator('.mk-history-scroll .mk-history-row')).toHaveCount(1);
+  await expect(page.locator('.mk-history-scroll .mk-history-row')).toContainText('45.000 ₫');
+});

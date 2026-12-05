@@ -31,6 +31,14 @@ test('DUC-9 AC-08/09/13: mock clock opens new month, history remains live, stopp
   await expect(modal(page)).toContainText('130.000 ₫ / 150.000 ₫');
   await expect(modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'})).toHaveCount(0);
   await modal(page).getByRole('button',{name:/01\/01\/2027 – 31\/01\/2027/}).click();
+  await modal(page).getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
+  await modal(page).getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
+  await modal(page).getByLabel('Từ ngày',{exact:true}).fill('2026-12-01');
+  await modal(page).getByLabel('Đến ngày',{exact:true}).fill('2027-01-31');
+  await modal(page).getByRole('button',{name:'Lưu ngân sách'}).click();
+  await expect(modal(page).getByRole('alert')).toContainText('chồng lấn');
+  page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();
+  await expect(modal(page)).toHaveAccessibleName('Chi tiết ngân sách: QA Ăn uống');
   page.once('dialog',d=>d.accept());await modal(page).getByRole('button',{name:'Dừng lặp lại',exact:true}).click();
   await expect(modal(page).getByText('Đã dừng lặp lại',{exact:true})).toBeVisible();
   await modal(page).getByRole('button',{name:'Đóng',exact:true}).click();

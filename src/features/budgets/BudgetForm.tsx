@@ -33,6 +33,7 @@ type Props={snapshot:LedgerSnapshot;series?:BudgetSeries;blocked:boolean;onClose
 export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
   const last=series?.periods[series.periods.length-1];
   const cycleId=useId();
+  const scheduleChanged=()=>cycle!==series?.cycle||cycle==='custom'&&(start!==last?.start||end!==last?.end);
   const [name,setName]=useState(last?.name??'');
   const [limit,setLimit]=useState(last?String(last.limit):'');
   const [accounts,setAccounts]=useState<BudgetScope>(last?.filter.accounts??all);
@@ -51,10 +52,10 @@ export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();if(lock.current||blocked)return;
     const config={name:name.trim(),limit:Number(limit),filter:{accounts,categories}};
-    const draft:BudgetDraft={...config,cycle,repeating:cycle==='custom'?false:repeating,...(cycle==='custom'?{custom:{start,end}}:{})};
+    const draft:BudgetDraft={...config,cycle,repeating:cycle==='custom'?false:series?.repeating??repeating,...(cycle==='custom'?{custom:{start,end}}:{})};
     if(!budgetDraftSchema.safeParse(draft).success){setError('Kiểm tra tên, hạn mức nguyên VND, phạm vi và ngày của ngân sách.');return;}
     lock.current=true;setSaving(true);setError('');
-    try{const message=await onSave(series?{action:'edit',id:series.id,config}:{action:'create',id:'budget-'+crypto.randomUUID(),draft});if(message)setError(message);else onClose();}
+    try{const message=await onSave(series?{action:'edit',id:series.id,config,...(scheduleChanged()?{schedule:{cycle,...(cycle==='custom'?{custom:{start,end}}:{})}}:{})}:{action:'create',id:'budget-'+crypto.randomUUID(),draft});if(message)setError(message);else onClose();}
     finally{lock.current=false;setSaving(false);}
   };
   const accountOptions=snapshot.accounts.map(a=>({id:a.id,label:a.label+(a.archived?' · Đã lưu trữ':'')}));
@@ -66,10 +67,10 @@ export function BudgetForm({snapshot,series,blocked,onClose,onSave}:Props){
     <div className="mk-section"><h2>{series?'Chỉnh sửa ngân sách':'Thêm ngân sách'}</h2><IconButton aria-label="Đóng" onClick={close}><X size={20}/></IconButton></div>
     <label>Tên ngân sách<Input value={name} onChange={e=>setName(e.target.value)} required/></label>
     <label>Hạn mức (VND)<AmountInput digits={limit} onDigitsChange={setLimit} placeholder="0" required/></label>
-    {series?<p>Chu kỳ: {cycleLabels[series.cycle]} · {prettyDate(last!.start)} – {prettyDate(last!.end)}. Chỉnh sửa cấu hình kỳ hiện tại, giữ nguyên lịch sử.</p>:<>
-      <label><span id={cycleId}>Chu kỳ</span><select aria-labelledby={cycleId} value={cycle} onChange={e=>{const next=e.target.value as BudgetCycle;setCycle(next);if(next==='custom')setRepeating(false);}}>{Object.entries(cycleLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-      {cycle==='custom'?<div className={styles.dates}><label>Từ ngày<DateInput value={start} onChange={e=>setStart(e.target.value)} required/></label><label>Đến ngày<DateInput value={end} min={start} onChange={e=>setEnd(e.target.value)} required/></label></div>:<label className={styles.option}><Checkbox checked={repeating} onChange={e=>setRepeating(e.target.checked)} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Lặp lại mỗi kỳ</span></label>}
-    </>}
+    {series&&last&&<p className={styles.hint}>Kỳ hiện tại hoặc sắp tới: {prettyDate(last.start)} – {prettyDate(last.end)}. Không thay đổi kỳ đã kết thúc. Nếu kỳ mới chồng lấn lịch sử, hãy tạo ngân sách mới.</p>}
+    <label><span id={cycleId}>Chu kỳ</span><select aria-labelledby={cycleId} value={cycle} onChange={e=>{const next=e.target.value as BudgetCycle;setCycle(next);if(next==='custom'&&!series)setRepeating(false);}}>{Object.entries(cycleLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+    {cycle==='custom'?<div className={styles.dates}><label>Từ ngày<DateInput value={start} onChange={e=>setStart(e.target.value)} required/></label><label>Đến ngày<DateInput value={end} min={start} onChange={e=>setEnd(e.target.value)} required/></label></div>:!series&&<label className={styles.option}><Checkbox checked={repeating} onChange={e=>setRepeating(e.target.checked)} className={styles.choice} style={{width:20,height:20,minHeight:20,padding:0}}/><span>Lặp lại mỗi kỳ</span></label>}
+    {series&&<p className={styles.hint}>{cycle==='custom'?'Kỳ tùy chỉnh không lặp lại.':series.repeating?'Ngân sách tiếp tục lặp lại theo chu kỳ mới.':'Ngân sách không tự bật lặp lại.'}</p>}
     <ScopeFields label="Tài khoản" scope={accounts} options={accountOptions} onChange={setAccounts}/>
     <ScopeFields label="Danh mục" scope={categories} options={categoryOptions} onChange={setCategories}/>
     <p className={styles.hint}>Danh mục cha bao gồm danh mục con. Chỉ tính chi tiêu và phí chuyển tiền; vượt hạn mức không chặn giao dịch.</p>
