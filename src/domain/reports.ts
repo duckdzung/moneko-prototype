@@ -50,6 +50,10 @@ const sum=(a:number,b:number)=>{
   if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||!Number.isSafeInteger(result))throw new RangeError('Tổng báo cáo vượt giới hạn VND an toàn.');
   return result;
 };
+export function reportBalanceEffect(row:TransactionDto,selected:ReadonlySet<string>):number{
+  const involved=row.kind==='transfer'?[row.source,row.target]:[row.account];
+  return [...new Set(involved)].reduce((v,id)=>id&&selected.has(id)?sum(v,rowAccountEffect(row,id)):v,0);
+}
 function emptyFlow():CashFlow{return {income:0,expense:0,net:0,incomeIds:[],expenseIds:[]};}
 function appendFlow(flow:CashFlow,row:TransactionDto,kind:CategoryType,amount:number){
   flow[kind]=sum(flow[kind],amount);
@@ -107,8 +111,7 @@ export function projectReports(accounts:readonly AccountDto[],rows:readonly Tran
   const effects=new Map<string,number>();
   for(const row of sorted){
     if(!validDate(row.date))throw new RangeError('Ngày giao dịch không hợp lệ.');
-    const involved=row.kind==='transfer'?[row.source,row.target]:[row.account];
-    const effect=[...new Set(involved)].reduce((v,id)=>id&&selected.has(id)?sum(v,rowAccountEffect(row,id)):v,0);
+    const effect=reportBalanceEffect(row,selected);
     effects.set(row.id,effect);
     currentBalance=sum(currentBalance,effect);
     if(row.date<=businessDay)balanceToday=sum(balanceToday,effect);

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { normalizePath, pathForView, recurringPath, viewForPath } from './routes';
+import { normalizePath, pathForView, recurringPath, reportsPath, viewForPath } from './routes';
 import type { Screens } from './routes';
 import { Button } from '@/shared/ui/Controls';
 import { X, Info } from 'lucide-react';
@@ -24,6 +24,8 @@ import { NekoMascot } from '@/shared/brand/Brand';
 import { AppShell } from '@/app/AppShell';
 import { OverviewPage } from '@/features/overview/OverviewPage';
 import { BudgetsPage } from '@/features/budgets/BudgetsPage';
+import { ReportsPage } from '@/features/reports/ReportsPage';
+import { InsightsTabs } from '@/features/reports/InsightsTabs';
 import { History } from '@/features/transactions/History';
 import { TransactionDetail } from '@/features/transactions/TransactionDetail';
 import { AccountsList } from '@/features/accounts/AccountsList';
@@ -160,8 +162,9 @@ export const PrototypeApp = () => {
     return () => clearTimeout(timer);
   }, [message]);
   const screens: Screens = {
-    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} show={show} selectTransaction={selectTransaction} />,
-    insights: <BudgetsPage snapshot={snapshot} budgets={budgetViews} rows={rows} blocked={busy||writeBlocked} execute={execute} onSelectTransaction={selectTransaction} />,
+    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} show={show} openReports={()=>void navigate(reportsPath)} selectTransaction={selectTransaction} />,
+    insights: <><InsightsTabs active="budgets" onChange={tab=>{if(tab==='reports')void navigate(reportsPath);}}/><BudgetsPage snapshot={snapshot} budgets={budgetViews} rows={rows} blocked={busy||writeBlocked} execute={execute} onSelectTransaction={selectTransaction} /></>,
+    reports: <><InsightsTabs active="reports" onChange={tab=>{if(tab==='budgets')void navigate('/insights');}}/><ReportsPage snapshot={snapshot} rows={rows} onSelectTransaction={selectTransaction}/></>,
     history: <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} tab={pathname === recurringPath ? 'recurring' : 'history'} onTabChange={tab => { const next = tab === 'recurring' ? recurringPath : '/transactions'; if (next !== pathname) void navigate(next); }} />,
     accounts: <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} />,
     settings: <SettingsEntry onCategories={() => show('Danh mục')} />,
