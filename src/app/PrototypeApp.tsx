@@ -10,6 +10,7 @@ import type { PrototypeAccount, AccountInput } from '@/components/accounts/Accou
 import { getAccountDirectory, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
 import type { AccountAction } from '@/components/accounts/account-utils';
 import { categoryReferences } from '@/components/categories/category-utils';
+import { budgetCategoryReferences } from '@/domain/budget-lifecycle';
 import type { CategoryChange } from '@/components/categories/category-utils';
 import { CategoryDirectory, getCategoryDirectory } from '@/components/categories/category-directory';
 import { isoDate } from '@/components/transactions/transaction-utils';
@@ -44,7 +45,7 @@ export const PrototypeApp = () => {
   const { allHistoryCats } = categoryDirectory;
   const { accountOptions, accountLabel } = getAccountDirectory(accounts);
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
-  const categoryRefs = categoryReferences(rows, rules);
+  const categoryRefs = categoryReferences(rows, rules, budgetCategoryReferences(snapshot.budgets,businessDay));
   const changeCategory = async (change: CategoryChange) => {
     const result=await execute({type:'category.change',change});
     return result.ok?'':result.error.message;

@@ -12,7 +12,7 @@ test.beforeEach(async({page})=>{await page.clock.setFixedTime(new Date(clock()))
 
 test('DUC-22 real-mode UI: boot loading, HTTP failure, explicit retry and empty snapshot',async({page})=>{
   const seed=makeStore().read();
-  const empty={...seed,accounts:[],categories:[],transactions:[],rules:[],recurringErrors:[],balances:{},totals:{income:0,expense:0}};
+  const empty={...seed,accounts:[],categories:[],transactions:[],rules:[],budgets:[],recurringErrors:[],balances:{},totals:{income:0,expense:0}};
   let reads=0,posts=0,release;
   const barrier=new Promise(resolve=>{release=resolve;});
   await page.route(origin+'/api/v1/**',async route=>{

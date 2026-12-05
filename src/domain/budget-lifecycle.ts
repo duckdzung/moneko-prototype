@@ -12,6 +12,7 @@ export type BudgetSeries = {
   id: string;
   cycle: BudgetCycle;
   repeating: boolean;
+  stopped?: true;
   periods: readonly BudgetPeriodRecord[];
 };
 export type BudgetDraft = BudgetConfiguration & {
@@ -72,7 +73,7 @@ export function editActiveBudgetConfiguration(series: BudgetSeries,config: Budge
 
 export function stopBudgetRepeat(series: BudgetSeries,businessDay: string): BudgetSeries {
   const advanced=advanceBudgetSeries(series,businessDay);
-  return advanced.repeating?{...advanced,repeating:false}:advanced;
+  return advanced.repeating?{...advanced,repeating:false,stopped:true}:advanced;
 }
 
 export type BudgetPeriodView = BudgetPeriodRecord & BudgetProjection & { phase: 'upcoming'|'current'|'ended' };
@@ -83,4 +84,16 @@ export function projectBudgetSeries(series: BudgetSeries,businessDay: string,row
     ...projectBudget(record.limit,record,record.filter,rows,categories),
     phase:businessDay<record.start?'upcoming':businessDay>record.end?'ended':'current',
   }));
+}
+
+/** Explicit selected category references, including immutable historical periods.
+ * Only a current/upcoming, non-stopped budget blocks archive. History still
+ * blocks deletion/type change via the existing category reference policy.
+ * Selecting a parent is a reference to that parent; descendants are dynamic.
+ */
+export function budgetCategoryReferences(budgets: readonly BudgetSeries[],businessDay: string) {
+  return budgets.flatMap(b=>b.periods.flatMap((p,i)=>p.filter.categories.mode==='all'?[]:[{
+    name:p.name,active:i===b.periods.length-1&&!b.stopped&&p.end>=businessDay,
+    allCategories:false,categoryIds:[...p.filter.categories.ids],
+  }]));
 }
