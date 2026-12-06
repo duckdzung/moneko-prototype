@@ -1,39 +1,41 @@
 import { useId } from 'react';
 import { Checkbox, Alert } from '@/shared/ui/Controls';
 import { DateInput } from '@/shared/business/DateInput';
-import { prettyDate } from '@/shared/business/money';
-import { getAccountDirectory } from '@/components/accounts/account-utils';
-import type { AccountDto } from '@/api/contracts';
+import { useLocale } from '@/shared/i18n/locale';
 import type { ReportPeriod, ReportRange, ReportAccountScope } from '@/domain/reports';
+import { reportCopy, reportError, reportFormats } from './report-copy';
 import styles from './Reports.module.css';
 
 export type ReportFilter={period:ReportPeriod;custom:ReportRange;scope:ReportAccountScope};
-type Props={accounts:AccountDto[];filter:ReportFilter;range?:ReportRange;error:string;onChange:(value:ReportFilter)=>void};
+type Props={accounts:{ id: string; label: string }[];filter:ReportFilter;range?:ReportRange;error:string;onChange:(value:ReportFilter)=>void};
 export function ReportFilters({accounts,filter,range,error,onChange}:Props){
+  const locale = useLocale();
+  const copy = reportCopy[locale];
+  const { date } = reportFormats[locale];
+  const alert = error ? reportError(locale, error) : null;
   const periodId=useId(),scopeId=useId();
   const selected=filter.scope.mode==='selected'?filter.scope.ids:[];
-  const directory=getAccountDirectory(accounts.map(a=>({...a,value:a.id})));
   const update=(patch:Partial<ReportFilter>)=>onChange({...filter,...patch});
-  return <section className={'mk-card '+styles.filters} aria-label="Bộ lọc báo cáo">
+  return <section className={'mk-card '+styles.filters} aria-label={copy.filters}>
     <div className={styles.filterTop}>
-      <label className={styles.field}><span id={periodId}>Thời gian</span><select aria-labelledby={periodId} value={filter.period} onChange={e=>update({period:e.target.value as ReportPeriod})}>
-        <option value="week">Tuần này</option><option value="month">Tháng này</option><option value="year">Năm nay</option><option value="custom">Tùy chỉnh</option>
+      <label className={styles.field}><span id={periodId}>{copy.period}</span><select aria-labelledby={periodId} value={filter.period} onChange={e=>update({period:e.target.value as ReportPeriod})}>
+        <option value="week">{copy.periods.week}</option><option value="month">{copy.periods.month}</option><option value="year">{copy.periods.year}</option><option value="custom">{copy.periods.custom}</option>
       </select></label>
-      <fieldset className={styles.scope}><legend>Tài khoản</legend>
-        <label className={styles.choice}><input type="radio" name={scopeId} checked={filter.scope.mode==='all'} onChange={()=>update({scope:{mode:'all'}})}/> Tất cả tài khoản</label>
-        <label className={styles.choice}><input type="radio" name={scopeId} checked={filter.scope.mode==='selected'} onChange={()=>update({scope:{mode:'selected',ids:[]}})}/> Chọn tài khoản</label>
+      <fieldset className={styles.scope}><legend>{copy.accounts}</legend>
+        <label className={styles.choice}><input type="radio" name={scopeId} checked={filter.scope.mode==='all'} onChange={()=>update({scope:{mode:'all'}})}/> {copy.allAccounts}</label>
+        <label className={styles.choice}><input type="radio" name={scopeId} checked={filter.scope.mode==='selected'} onChange={()=>update({scope:{mode:'selected',ids:[]}})}/> {copy.selectAccounts}</label>
       </fieldset>
     </div>
     {filter.period==='custom'&&<div className={styles.dates}>
-      <label className={styles.field}>Từ ngày<DateInput value={filter.custom.start} onChange={e=>update({custom:{...filter.custom,start:e.target.value}})}/></label>
-      <label className={styles.field}>Đến ngày<DateInput value={filter.custom.end} onChange={e=>update({custom:{...filter.custom,end:e.target.value}})}/></label>
+      <label className={styles.field}>{copy.startDate}<DateInput value={filter.custom.start} onChange={e=>update({custom:{...filter.custom,start:e.target.value}})}/></label>
+      <label className={styles.field}>{copy.endDate}<DateInput value={filter.custom.end} onChange={e=>update({custom:{...filter.custom,end:e.target.value}})}/></label>
     </div>}
-    {filter.scope.mode==='selected'&&<fieldset className={styles.scope}><legend>Chọn một hoặc nhiều tài khoản</legend><div className={styles.accountChoices}>
-      {directory.allAccountOptions.map(a=><label key={a.value} className={styles.choice}><Checkbox checked={selected.includes(a.value)} onChange={()=>update({scope:{mode:'selected',ids:selected.includes(a.value)?selected.filter(id=>id!==a.value):[...selected,a.value]}})}/>{a.label}</label>)}
-      {selected.filter(id=>!accounts.some(a=>a.id===id)).map(id=><label key={id} className={styles.choice}><Checkbox checked onChange={()=>update({scope:{mode:'selected',ids:selected.filter(x=>x!==id)}})}/>Tài khoản không còn tồn tại: {id}</label>)}
-      {!accounts.length&&<p>Chưa có tài khoản.</p>}
+    {filter.scope.mode==='selected'&&<fieldset className={styles.scope}><legend>{copy.chooseAccounts}</legend><div className={styles.accountChoices}>
+      {accounts.map(a=><label key={a.id} className={styles.choice}><Checkbox checked={selected.includes(a.id)} onChange={()=>update({scope:{mode:'selected',ids:selected.includes(a.id)?selected.filter(id=>id!==a.id):[...selected,a.id]}})}/>{a.label}</label>)}
+      {selected.filter(id=>!accounts.some(a=>a.id===id)).map(id=><label key={id} className={styles.choice}><Checkbox checked onChange={()=>update({scope:{mode:'selected',ids:selected.filter(x=>x!==id)}})}/>{copy.missingAccount} {id}</label>)}
+      {!accounts.length&&<p>{copy.noAccounts}</p>}
     </div></fieldset>}
-    {range&&<p className={styles.hint}>Kỳ báo cáo: {prettyDate(range.start)} – {prettyDate(range.end)} · Bao gồm ngày kết thúc</p>}
-    {error&&<Alert>{error}</Alert>}
+    {range&&<p className={styles.hint}>{copy.reportPeriod} {date(range.start)} – {date(range.end)} · {copy.inclusiveEnd}</p>}
+    {alert&&<Alert lang={alert.lang}>{alert.message}</Alert>}
   </section>;
 }
