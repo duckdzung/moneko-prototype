@@ -68,6 +68,25 @@ test('DUC-23 rendered accessibility evidence across seed screens and dialogs',as
     await page.getByRole('dialog').getByRole('button',{name:'Chỉnh sửa ngân sách'}).click();
     await page.getByRole('dialog').getByLabel('Chu kỳ',{exact:true}).selectOption('custom');
     await scan('budget-edit-custom');
+    page.once('dialog',d=>d.accept());await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    await page.getByRole('group',{name:'Phân tích',exact:true}).getByRole('button',{name:'Báo cáo',exact:true}).click();
+    await expect(heading('Báo cáo')).toBeVisible();await scan('reports-default');
+    const reportsFilter=page.getByRole('region',{name:'Bộ lọc báo cáo'});
+    await reportsFilter.getByRole('radio',{name:'Chọn tài khoản',exact:true}).check();
+    await reportsFilter.getByRole('checkbox',{name:'Tiền mặt',exact:true}).check();
+    await reportsFilter.getByLabel('Thời gian',{exact:true}).selectOption('custom');
+    await reportsFilter.getByLabel('Từ ngày',{exact:true}).fill('2026-12-01');
+    await reportsFilter.getByLabel('Đến ngày',{exact:true}).fill('2026-12-07');
+    await scan('reports-filter');
+    await page.getByRole('region',{name:'Cơ cấu danh mục',exact:true}).getByRole('button',{name:/Ăn uống.*130\.000 ₫/}).click();
+    await scan('reports-category');
+    await page.getByRole('region',{name:'Cơ cấu danh mục',exact:true}).getByRole('button',{name:/Đồ uống.*45\.000 ₫/}).click();
+    await expect(page.getByRole('dialog',{name:'Giao dịch báo cáo'})).toBeVisible();await scan('reports-drilldown');
+    await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).click();
+    const trend=page.getByRole('region',{name:'Dòng tiền theo thời gian',exact:true});
+    await trend.scrollIntoViewIfNeeded();await scan('reports-trend');
+    await page.getByRole('region',{name:'Biến động số dư',exact:true}).scrollIntoViewIfNeeded();await scan('reports-balance');
 
     expect(errors).toEqual([]);
   }finally{
