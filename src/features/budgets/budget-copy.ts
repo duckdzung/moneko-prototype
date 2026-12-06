@@ -1,7 +1,6 @@
 import type { SessionCommandResult } from '@/api/ledger-session';
 import type { BudgetCommand } from '@/api/contracts';
 import type { BudgetCycle } from '@/domain/budget';
-import type { BudgetProgressCopy } from '@/shared/business/BudgetProgress';
 import type { Locale } from '@/shared/i18n/locale';
 
 export type BudgetScopeCopy = { label: string; all: string; selected: string };
@@ -124,13 +123,6 @@ export const budgetCopy: Record<Locale, BudgetCopy> = {
     scopeHint: 'Parent categories include their subcategories. Only expenses and transfer fees count. Going over the limit does not block transactions.',
     save: 'Save budget',
   },
-};
-
-export const englishBudgetProgress: BudgetProgressCopy = {
-  status: { within: 'Within limit', near: 'Near limit', reached: 'Limit reached', exceeded: 'Over limit' },
-  formatPercent: value => `${value.toLocaleString('en-US')}%`,
-  exceeded: amount => `${amount} over`,
-  remaining: amount => `${amount} remaining`,
 };
 
 export type BudgetCommandError = Extract<SessionCommandResult, { ok: false }>['error'];
