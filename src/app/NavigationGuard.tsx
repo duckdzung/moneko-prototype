@@ -4,9 +4,12 @@ import { useBlocker, useBeforeUnload } from 'react-router';
 import type { BlockerFunction } from 'react-router';
 import { DraftNavigationContext } from '@/shared/business/draft-navigation';
 import type { ReadDraft, RegisterDraft } from '@/shared/business/draft-navigation';
+import { useLocale } from '@/shared/i18n/locale';
 import { normalizePath } from './routes';
+import { shellCopy } from './shell-copy';
 
 export function NavigationGuard({ children }: { children: ReactNode }) {
+  const discardDraft = shellCopy[useLocale()].discardDraft;
   const drafts = useRef(new Map<symbol, ReadDraft>());
   const register = useCallback<RegisterDraft>((token, read) => {
     drafts.current.set(token, read);
@@ -25,9 +28,9 @@ export function NavigationGuard({ children }: { children: ReactNode }) {
     if (blocker.state !== 'blocked') return;
     const s = status();
     if (s.busy) { blocker.reset(); return; }
-    if (!s.dirty || window.confirm('Bỏ thay đổi chưa lưu?')) blocker.proceed();
+    if (!s.dirty || window.confirm(discardDraft)) blocker.proceed();
     else blocker.reset();
-  }, [blocker, status]);
+  }, [blocker, discardDraft, status]);
   useBeforeUnload(useCallback(event => {
     const s = status();
     if (s.dirty || s.busy) { event.preventDefault(); event.returnValue = ''; }

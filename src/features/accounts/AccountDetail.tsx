@@ -1,6 +1,7 @@
 import { NekoMascot } from '@/shared/brand/Brand';
 import { useState, useRef, useEffect, useId } from 'react';
 import { Button } from '@/shared/ui/Controls';
+import type { Locale } from '@/shared/i18n/locale';
 import { ArrowLeftRight, X, SlidersHorizontal, Pencil, Trash2, Ellipsis, Archive, ArchiveRestore } from 'lucide-react';
 import type { PrototypeAccount } from '@/components/accounts/AccountForms';
 import { accountTypeLabel, belongsToAccount } from '@/components/accounts/account-utils';
@@ -11,11 +12,11 @@ import { useAccountDirectory } from '@/components/accounts/account-directory';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 
-export function AccountDetail({ account, balance, rows, message, onClose, onSelectTransaction, onTransfer, onEdit, onAdjust, onAction }: {
+export function AccountDetail({ account, balance, rows, successMessage, onClose, onSelectTransaction, onTransfer, onEdit, onAdjust, onAction }: {
   account: PrototypeAccount;
   balance: number;
   rows: HistoryRow[];
-  message: string;
+  successMessage?: { text: string; lang: Locale };
   onClose: () => void;
   onSelectTransaction: (r: HistoryRow) => void;
   onTransfer: (id: string) => void;
@@ -104,7 +105,7 @@ export function AccountDetail({ account, balance, rows, message, onClose, onSele
           <button type="button" ref={closeButton} className="mk-account-detail-close" aria-label="Đóng chi tiết tài khoản" onClick={onClose}><X size={24} /></button>
         </div>
       </div>
-      {message.startsWith('Đã ') && <div role="status" className="mk-message mk-neko-success"><NekoMascot mood="happy" className="mk-neko-toast" />{message}</div>}
+      {successMessage && <div role="status" lang={successMessage.lang} className="mk-message mk-neko-success"><NekoMascot mood="happy" className="mk-neko-toast" />{successMessage.text}</div>}
       <div className="mk-detail-hero mk-account-hero">
         <span className={'mk-icon ' + account.tone}><account.Icon size={28} /></span>
         <h3>{accountLabel(account.value)}</h3>
@@ -123,5 +124,3 @@ export function AccountDetail({ account, balance, rows, message, onClose, onSele
     </section>
   </div>;
 }
-
-

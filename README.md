@@ -13,6 +13,8 @@ yarn dev:mock
 
 Explicit prototype mode starts MSW and a deterministic in-memory ledger. Refresh resets sample data. No financial information should be entered. Open the URL printed by Vite. Do not expose development servers to untrusted networks.
 
+Vietnamese is the default. In prototype mode, **Cài đặt → English preview** switches navigation and the transaction form to English for the current session. Other screens remain Vietnamese. The standard HTTP build does not expose the preview. Locale does not change VND amounts, Vietnam business dates, account/category names, or ledger commands.
+
 ```sh
 yarn build
 yarn build:mock

@@ -1,26 +1,23 @@
 import type { ReactNode } from 'react';
 
 export const routes = {
-  'Tổng quan': '/',
-  'Giao dịch': '/transactions',
-  'Tài khoản': '/accounts',
-  'Phân tích': '/insights',
-  'Cài đặt': '/settings',
-  'Danh mục': '/settings/categories',
+  overview: '/',
+  transactions: '/transactions',
+  accounts: '/accounts',
+  insights: '/insights',
+  settings: '/settings',
+  categories: '/settings/categories',
 } as const;
-export type AppView = keyof typeof routes | 'Không tìm thấy trang';
-export const recurringPath = '/transactions/recurring';
-export const reportsPath = '/insights/reports';
+export type RouteId = keyof typeof routes;
+export type AppView = RouteId | 'notFound';
+export const recurringPath = `${routes.transactions}/recurring`;
+export const reportsPath = `${routes.insights}/reports`;
 export const normalizePath = (path: string) => path.replace(/\/+$/, '').toLowerCase() || '/';
 export function viewForPath(path: string): AppView {
   const normalized = normalizePath(path);
-  if (normalized === recurringPath) return 'Giao dịch';
-  if (normalized === reportsPath) return 'Phân tích';
-  return (Object.keys(routes) as (keyof typeof routes)[]).find(view => routes[view] === normalized) ?? 'Không tìm thấy trang';
-}
-export function pathForView(view: string): string | undefined {
-  return Object.prototype.hasOwnProperty.call(routes, view) ? routes[view as keyof typeof routes] : undefined;
+  if (normalized === recurringPath) return 'transactions';
+  if (normalized === reportsPath) return 'insights';
+  return (Object.keys(routes) as RouteId[]).find(view => routes[view] === normalized) ?? 'notFound';
 }
 export type ScreenKey = 'overview' | 'insights' | 'reports' | 'history' | 'accounts' | 'settings' | 'categories' | 'notFound';
 export type Screens = Record<ScreenKey, ReactNode>;
-

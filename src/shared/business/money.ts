@@ -1,6 +1,6 @@
 // Display and input normalization only; business validation stays in domain helpers.
 export const money = (n: number) => n.toLocaleString('vi-VN') + ' ₫';
-export const formatDigits = (v: string) => v.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export const formatDigits = (v: string, groupSeparator = '.') => v.replace(/\B(?=(\d{3})+(?!\d))/g, groupSeparator);
 export function amountDigits(value: string, limit?: number): string {
   const digits = value.replace(/\D/g, '');
   return limit === undefined ? digits : digits.slice(0, limit);

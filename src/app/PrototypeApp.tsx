@@ -1,8 +1,11 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { normalizePath, pathForView, recurringPath, reportsPath, viewForPath } from './routes';
-import type { Screens } from './routes';
+import { normalizePath, recurringPath, reportsPath, routes, viewForPath } from './routes';
+import type { RouteId, Screens } from './routes';
+import { shellCopy } from './shell-copy';
 import { Button } from '@/shared/ui/Controls';
+import { useLocale, useLocalePreview } from '@/shared/i18n/locale';
+import type { Locale } from '@/shared/i18n/locale';
 import { X, Info } from 'lucide-react';
 import { SettingsEntry, CategoryManagement } from '@/components/categories/CategoryManagement';
 import { AccountForm, AdjustmentForm, AccountActionDialog } from '@/components/accounts/AccountForms';
@@ -34,9 +37,17 @@ import { ruleName } from '@/features/recurring/rule-presentation';
 
 import { useTransactionController, newTransactionId } from '@/features/transactions/useTransactionController';
 import { TransactionForm } from '@/features/transactions/TransactionForm';
+import { transactionSaveMessages } from '@/features/transactions/transaction-copy';
+import type { TransactionSaveOutcome } from '@/features/transactions/transaction-copy';
 type AdjustmentDraft = { accountId: string; original?: HistoryRow };
+type AppMessage = { kind: 'legacy'; text: string } | { kind: 'no-active-accounts' } | { kind: 'transaction-save'; outcome: TransactionSaveOutcome };
+
+const recoveryNoticeKeys = ['blocked', 'reviewed', 'failed'] as const;
 
 export const PrototypeApp = () => {
+  const locale = useLocale();
+  const setPreviewLocale = useLocalePreview();
+  const copy = shellCopy[locale];
   const location = useLocation();
   const navigate = useNavigate();
   const pathname = normalizePath(location.pathname);
@@ -58,7 +69,18 @@ export const PrototypeApp = () => {
   const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
   const [currentYear, currentMonthNumber] = currentMonth.split('-');
-  const [message, setMessage] = useState('');
+  const [message, setAppMessage] = useState<AppMessage | null>(null);
+  const setMessage = useCallback((text: string) => {
+    setAppMessage(previous => !text ? null : previous?.kind === 'legacy' && previous.text === text
+      ? previous
+      : { kind: 'legacy', text });
+  }, []);
+  const onTransactionSaved = useCallback((outcome: TransactionSaveOutcome) => {
+    setAppMessage({ kind: 'transaction-save', outcome });
+  }, []);
+  const success = message?.kind === 'transaction-save' || (message?.kind === 'legacy' && message.text.startsWith('Đã '));
+  const statusText = message?.kind === 'transaction-save' ? transactionSaveMessages[locale][message.outcome]
+    : message?.kind === 'no-active-accounts' ? copy.noActiveAccounts : message?.text;
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const selectedAccount = accounts.find(a => a.value === selectedAccountId);
   const [accountForm, setAccountForm] = useState<'create' | 'edit' | null>(null);
@@ -67,18 +89,18 @@ export const PrototypeApp = () => {
   const [accountAction, setAccountAction] = useState<AccountAction | null>(null);
   const isActiveAccount = (id?: string) => accountIsActive(accounts, id);
   const rowAccountsActive = (r: HistoryRow) => transactionAccountsActive(r, accounts);
-  const show = (v: string, notice?: 'no-active-accounts') => {
-    const path = pathForView(v);
-    if (!path) return;
+  const show = (route: RouteId, notice?: 'no-active-accounts') => {
+    const path = routes[route];
     if (path === pathname) {
-      setMessage(notice === 'no-active-accounts' ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.' : '');
+      setAppMessage(notice === 'no-active-accounts' ? { kind: notice } : null);
       return;
     }
     void navigate(path, { state: notice ? { notice } : null });
   };
   const {form,dialog,detail,setDetail,detailClose,confirmDelete,setConfirmDelete,selectTransaction,open,openAccountTransfer,populate,removeDetail,reset:resetTransaction,feePreference,setFeePreference}=useTransactionController({
     accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen:!!adjustment,setMessage,
-    onNoActiveAccounts:()=>show('Tài khoản','no-active-accounts'),
+    onNoActiveAccounts:()=>show('accounts','no-active-accounts'),
+    onSaved:onTransactionSaved,
   });
   const actionReason = (action: AccountAction, a: PrototypeAccount) => accountActionReason(action, a.value, balances[a.value] ?? 0, rows, rules)||(action==='delete'?budgetAccountDeleteReason(snapshot.budgets,a.value):'');
   const confirmAccountAction = async () => {
@@ -95,7 +117,11 @@ export const PrototypeApp = () => {
     }
     setAccountAction(null);
   };
-  const accountDetailVisible = view === 'Tài khoản' && !!selectedAccount && !detail && !dialog && !accountForm && !adjustment && !accountAction;
+  const accountDetailVisible = view === 'accounts' && !!selectedAccount && !detail && !dialog && !accountForm && !adjustment && !accountAction;
+  const accountDetailSuccess: { text: string; lang: Locale } | undefined = success && statusText ? {
+    text: statusText,
+    lang: message?.kind === 'transaction-save' ? locale : 'vi',
+  } : undefined;
   const openAdjustment = (id: string, original?: HistoryRow) => {
     if (!isActiveAccount(id)) return;
     setMessage('');
@@ -138,10 +164,10 @@ export const PrototypeApp = () => {
     setAdjustment(null);
     setAccountAction(null);
     resetTransaction();
-    setMessage(location.state?.notice === 'no-active-accounts' && !accountOptions.length
-      ? 'Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.'
-      : '');
-  }, [pathname, view, location.state, accountOptions.length, resetTransaction]);
+    setAppMessage(location.state?.notice === 'no-active-accounts' && !accountOptions.length
+      ? { kind: 'no-active-accounts' }
+      : null);
+  }, [pathname, location.state, accountOptions.length, resetTransaction]);
   useEffect(()=>{
     if(!mock)return;
     const sync=()=>{void syncRecurring();};
@@ -157,23 +183,58 @@ export const PrototypeApp = () => {
     return result.ok?'':result.error.message;
   };
   useEffect(() => {
-    if (!message.startsWith('Đã ')) return;
-    const timer = setTimeout(() => setMessage(''), 3000);
+    if (!success) return;
+    const timer = setTimeout(() => setAppMessage(null), 3000);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [message, success]);
+  // The session has no typed notice code. Only translate exact known local recovery
+  // notices while writes are blocked, and leave all other API messages verbatim.
+  const recoveryKey = writeBlocked ? recoveryNoticeKeys.find(key => notice === shellCopy.vi.recovery[key]) : undefined;
+  const nextLocale = locale === 'vi' ? 'en' : 'vi';
   const screens: Screens = {
-    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} show={show} openReports={()=>void navigate(reportsPath)} selectTransaction={selectTransaction} />,
+    overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} openAccounts={() => show('accounts')} openBudgets={() => show('insights')} openTransactions={() => show('transactions')} openReports={()=>void navigate(reportsPath)} selectTransaction={selectTransaction} />,
     insights: <><InsightsTabs active="budgets" onChange={tab=>{if(tab==='reports')void navigate(reportsPath);}}/><BudgetsPage snapshot={snapshot} budgets={budgetViews} rows={rows} blocked={busy||writeBlocked} execute={execute} onSelectTransaction={selectTransaction} /></>,
-    reports: <><InsightsTabs active="reports" onChange={tab=>{if(tab==='budgets')void navigate('/insights');}}/><ReportsPage snapshot={snapshot} rows={rows} onSelectTransaction={selectTransaction}/></>,
-    history: <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} tab={pathname === recurringPath ? 'recurring' : 'history'} onTabChange={tab => { const next = tab === 'recurring' ? recurringPath : '/transactions'; if (next !== pathname) void navigate(next); }} />,
+    reports: <><InsightsTabs active="reports" onChange={tab=>{if(tab==='budgets')void navigate(routes.insights);}}/><ReportsPage snapshot={snapshot} rows={rows} onSelectTransaction={selectTransaction}/></>,
+    history: <History rows={rows} onAdd={open} onSelect={selectTransaction} rules={rules} onRuleAction={ruleAction} feePreference={feePreference} onFeePreference={setFeePreference} tab={pathname === recurringPath ? 'recurring' : 'history'} onTabChange={tab => { const next = tab === 'recurring' ? recurringPath : routes.transactions; if (next !== pathname) void navigate(next); }} />,
     accounts: <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} />,
-    settings: <SettingsEntry onCategories={() => show('Danh mục')} />,
-    categories: <CategoryManagement onBack={() => show('Cài đặt')} refs={categoryRefs} onChange={changeCategory} />,
-    notFound: <section className="mk-card"><h2>Trang không tồn tại</h2><p>Kiểm tra đường dẫn hoặc quay về tổng quan.</p><Button variant="primary" onClick={() => show('Tổng quan')}>Về tổng quan</Button></section>,
+    settings: <>
+      <SettingsEntry onCategories={() => show('categories')} />
+      {setPreviewLocale && <Button lang={nextLocale} onClick={() => setPreviewLocale(nextLocale)}>{copy.nextLocaleLabel}</Button>}
+    </>,
+    categories: <CategoryManagement onBack={() => show('settings')} refs={categoryRefs} onChange={changeCategory} />,
+    notFound: <section className="mk-card"><h2>{copy.notFound.title}</h2><p>{copy.notFound.description}</p><Button variant="primary" onClick={() => show('overview')}>{copy.notFound.back}</Button></section>,
   };
 
-  return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}><AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} overlays={<>
-{accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} message={message} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}{accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}{accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} busy={busy} onClose={() => {if(!isBusy())setAccountAction(null);}} onConfirm={confirmAccountAction} />}{adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}{detail && <TransactionDetail detail={detail} detailClose={detailClose} isBusy={isBusy} busy={busy} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} setDetail={setDetail} allHistoryCats={allHistoryCats} accountLabel={accountLabel} activeAccountCount={accountOptions.length} rowAccountsActive={rowAccountsActive} populate={populate} openAdjustment={openAdjustment} removeDetail={removeDetail} />}{dialog && <TransactionForm {...form} />}</>}>
-{notice&&<div className="mk-message" role="alert"><div>{notice}{writeBlocked&&<><Button loading={busy} onClick={()=>void reconcile()}>Đối chiếu dữ liệu</Button>{reconciled&&<Button disabled={busy} onClick={()=>{if(window.confirm('Đã kiểm tra dữ liệu. Thao tác trước có thể đã được ghi; không gửi lại nếu chưa chắc chắn.'))resumeAfterReview();}}>Đã kiểm tra, mở lại thao tác ghi</Button>}</>}</div></div>}{recurringErrors.length>0&&<div className="mk-message mk-recurring-error" role="alert"><div><b>Chưa xử lý được kỳ định kỳ</b>{recurringErrors.map(e=><small key={e.id}>{ruleName(rules.find(r=>r.id===e.id)!,allHistoryCats)}: {e.message}</small>)}</div><button type="button" disabled={busy||writeBlocked||!mock} onClick={()=>void syncRecurring()}>Thử lại</button></div>}{message && !accountDetailVisible && <div role="status" className={"mk-message " + (message.startsWith("Đã ") ? "mk-neko-success" : "")}>{message.startsWith("Đã ") ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}{message}<button aria-label="Đóng thông báo" onClick={() => setMessage('')}><X size={18} /></button></div>}<Outlet context={screens} />
-</AppShell></AccountDirectory.Provider></CategoryDirectory.Provider>;
+  return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}>
+    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} overlays={<>
+      {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang="vi">
+        {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}
+        {accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}
+        {accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} busy={busy} onClose={() => {if(!isBusy())setAccountAction(null);}} onConfirm={confirmAccountAction} />}
+        {adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}
+      </div>}
+      {detail && <div lang="vi"><TransactionDetail detail={detail} detailClose={detailClose} isBusy={isBusy} busy={busy} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} setDetail={setDetail} allHistoryCats={allHistoryCats} accountLabel={accountLabel} activeAccountCount={accountOptions.length} rowAccountsActive={rowAccountsActive} populate={populate} openAdjustment={openAdjustment} removeDetail={removeDetail} /></div>}
+      {dialog && <TransactionForm {...form} />}
+    </>}>
+      {notice && <div className="mk-message" lang={locale} role="alert"><div>
+        {recoveryKey ? copy.recovery[recoveryKey] : <span lang="vi">{notice}</span>}
+        {writeBlocked && <>
+          <Button loading={busy} onClick={() => void reconcile()}>{copy.recovery.reconcile}</Button>
+          {reconciled && <Button disabled={busy} onClick={() => {
+            if (window.confirm(copy.recovery.confirmResume)) resumeAfterReview();
+          }}>{copy.recovery.resume}</Button>}
+        </>}
+      </div></div>}
+      {recurringErrors.length > 0 && <div className="mk-message mk-recurring-error" lang={locale} role="alert">
+        <div><b>{copy.recurringError}</b>{recurringErrors.map(e => <small key={e.id} lang="vi">{ruleName(rules.find(r => r.id === e.id)!, allHistoryCats)}: {e.message}</small>)}</div>
+        <button type="button" disabled={busy || writeBlocked || !mock} onClick={() => void syncRecurring()}>{copy.retry}</button>
+      </div>}
+      {statusText && !accountDetailVisible && <div role="status" lang={locale} className={'mk-message ' + (success ? 'mk-neko-success' : '')}>
+        {success ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}
+        {message?.kind === 'legacy' && locale === 'en' ? <span lang="vi">{statusText}</span> : statusText}
+        <button aria-label={copy.dismissNotice} onClick={() => setAppMessage(null)}><X size={18} /></button>
+      </div>}
+      <Outlet context={screens} />
+    </AppShell>
+  </AccountDirectory.Provider></CategoryDirectory.Provider>;
 };
