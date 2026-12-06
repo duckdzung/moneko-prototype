@@ -1,0 +1,43 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+prototype-qa:
+  stage: test
+  # The official Node 22 image includes Yarn Classic; Playwright supports Debian 12.
+  image: node:22-bookworm
+  timeout: 15 minutes
+  script:
+    - yarn install --frozen-lockfile --non-interactive
+    - yarn test
+    - yarn build
+    - |
+      if [ -e dist/mockServiceWorker.js ]; then
+        echo 'Unexpected mockServiceWorker.js in the default build' >&2
+        exit 1
+      fi
+      if grep -rEl 'MOCK_ACTIVATE|INTEGRITY_CHECK_REQUEST' dist/assets; then
+        echo 'Unexpected mock runtime in the default build' >&2
+        exit 1
+      else
+        grep_status=$?
+        # Only exit 1 means the scan completed without a match.
+        if [ "$grep_status" -ne 1 ]; then
+          exit "$grep_status"
+        fi
+      fi
+      mv dist dist-real
+    - yarn build:mock
+    - yarn lint
+    - node --test scripts/foundation-boundaries.test.mjs
+    - yarn lint:css
+    - npm ci --prefix tests/e2e --no-audit --no-fund
+    - (cd tests/e2e && npx playwright install --with-deps chromium)
+    - npm --prefix tests/e2e test
+  artifacts:
+    name: playwright-report
+    when: always
+    expire_in: 7 days
+    paths:
+      - tests/e2e/playwright-report/
+      - tests/e2e/test-results/

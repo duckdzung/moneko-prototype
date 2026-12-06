@@ -33,3 +33,14 @@ test-results/
 /dist-real/
 
 /dist-http-test/
+
+# Local environment; the tracked example contains public placeholders only.
+.env
+.env.*
+!.env.example
+
+# Local numbered plans and run evidence; keep the template versioned.
+/docs/plans/*
+!/docs/plans/TEMPLATE.md
+/tests/e2e/visual-baseline-results/
+/tests/e2e/foundation-accessibility-results/
