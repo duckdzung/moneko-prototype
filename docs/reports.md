@@ -15,3 +15,21 @@ QA 47541886480: 134/134 unit, 130/132 E2E, 5/5 CSS, 3/3 boundary; all 126 prior 
 
 ## Reproducibility and accessibility correction — 2026-12-06
 6c5aa6a QA 47584987251: 134/134 unit, 132/132 E2E, 5/5 CSS, 3/3 boundaries = 274 checks. Audit, router, visual, rendered accessibility capture workflows succeeded, MSW workflow 47584987272 failed at isolated lock SHA before npm audit/smokes. Verified old artifact 15941946165 (SHA256 9d86df48ee709b7e06cf0f0ae5d369bd00e421e6f10bf90907ad907f49a64d56) vs failed artifact 15959687926 (410fbca417c5d2660f25c93e21f48189330f36bbbb6e2766449d0dc0eb9877d0), CRC clean. Fresh npm resolution changed @inquirer/ansi 2.1.1→2.1.2, confirm 6.4.1→6.4.2, core 12.1.1→12.1.2, type 4.3.1→4.3.2, fast-wrap-ansi 0.2.2→0.2.4. No product yarn.lock change. Persist exact previously approved audit-package-lock.json (22391 bytes; Git blob 933ebcaa6306e3f11918a67da24a69ea26d53d4f; SHA256 2cf51414a46c8b3696eff7b1a0f016905699dd7de91480578f6568bffc83ddf6) in tests/msw-spike, copy it rather than resolving anew. Retain original SHA check, npm audit, locked app and worker/smokes; no dependency upgrade or audit bypass. This is isolated test evidence lock, not an install root. Exact Git blob verified before commit. Accessibility artifact 15960165845 (d0ba17e8299be92d841b8d0c3980a95e778ae666028069a934c311c9c20159b4) had 114 states, no document overflow/undersized targets, 438 label-content-name-mismatch instances and 653 incomplete contrast instances (many offscreen/clipped chart columns). Remove overriding aria-label, let native button name come from visible date/value plus sr-only expanded values. Add explicit browser accessible name assertion. No visual redesign or business changes. Fresh CI and rendered audit required; no final acceptance until verified.
+
+
+## Final review and accepted baseline — 2026-12-06
+
+**Status: owner-approved and merged.** DUC-10 accepted at reviewed head `facfb99f5aa3eceeebca96d72f77b5871a791e7d`; PR #25 squash-merged to main at `373728a556483eab8deb9bc83961a8321a1ce47e`. The squash commit has parent `64aad0b09a716b34d64adc5c7b2886a7186ed0b7` and tree `ea23271e59c94d0ed1ea88db93c8822311cfb535`, identical to the reviewed/tested tree. This section supersedes earlier checkpoint statements that AC or final review were pending.
+
+- All 14 DUC-10 acceptance criteria have engineering coverage.
+- Exact-head CI: 6/6 workflows; 274/274 checks (134 unit, 132 E2E, 5 CSS policy, 3 architecture boundary).
+- Rendered accessibility: 114 states across six viewports; zero axe violations, page errors, horizontal document overflow or undersized targets. 653 incomplete color-contrast nodes remain automated review flags due to occlusion/scroll context, not proven violations. This is not manual WCAG certification or physical-device testing.
+- No new product runtime dependency. Reports remain a read-only projection over the authoritative ledger snapshot.
+
+Approved evidence (SHA256 verified, ZIP CRC valid):
+- Library `/Moneko/DUC-10/visual-baseline-reports-facfb99.zip`: 102 PNG, six viewport manifests; SHA256 `8ad05f726ba810a9674e79a35e73292e5093d87e5ac331056a520cf8d32c042e`.
+- Library `/Moneko/DUC-10/reports-accessibility-facfb99.zip`: SHA256 `9a0c18f760c163ffdabceafc6b83ccf154fc5fcd7b6a7e1ec26b280e8e4fae4b`.
+
+UX trade-offs accepted by the owner: native browser date formatting, 12-bucket chart pagination/local horizontal scrolling, direct-parent category subgroup, aggregate zero-net internal-transfer drill-down, and report filters resetting when leaving the Reports route. Incomplete contrast checks and absence of real-device certification remain documented limitations.
+
+**Boundary:** approved responsive web prototype only. Production backend, durable persistence, authentication, multi-device synchronization, report export/custom reports/forecasting, and native packaging are not delivered by DUC-10. Rollback via a reviewed revert PR.

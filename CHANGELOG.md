@@ -1,5 +1,24 @@
 # Moneko Prototype — Changelog
 
+## Reports milestone — 2026-12-06
+
+**Status:** Owner-approved and merged via [PR #25](https://github.com/duckdzung/moneko-prototype/pull/25) at `373728a556483eab8deb9bc83961a8321a1ce47e` (reviewed head `facfb99f5aa3eceeebca96d72f77b5871a791e7d`).
+
+### Added
+- Four Insights reports: Income & Expense, Category Breakdown, Cash Flow Trend and Balance Trend.
+- Shared time/account filters, parent/child category breakdown, responsive chart interaction and transaction drill-down.
+- Reports derive from the confirmed LedgerSnapshot; no duplicate data store or new runtime dependency.
+
+### Verification
+- Exact-head CI: 6/6 workflows; 274/274 checks (134 unit, 132 E2E, 5 CSS, 3 architecture boundaries).
+- Rendered accessibility evidence: 114 states, zero axe violations/page errors/document overflow/undersized targets; incomplete contrast review flags and real-device limitations remain documented in `docs/reports.md`.
+- Approved visual baseline: Library `/Moneko/DUC-10/visual-baseline-reports-facfb99.zip`, 102 PNG and six manifests.
+
+### Remaining scope
+- Prototype only; no production backend, durable persistence, authentication, multi-device sync or native packaging.
+- No report export, custom report builder or financial forecasting in MVP.
+
+
 ## Recurring milestone — 2026-12-04 (target tag: v0.5.0)
 
 **Status:** User-approved and merged into main via [PR #4](https://github.com/duckdzung/moneko-prototype/pull/4). Release tag creation is pending; tag target is the verified merge commit `c69bdef782335ad4601167e195abcbee4c6b8981`.
