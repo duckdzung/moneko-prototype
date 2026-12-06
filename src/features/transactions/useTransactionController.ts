@@ -16,7 +16,7 @@ import { transactionInputSchema } from '@/api/validation';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import type { TransactionFormProps } from './TransactionForm';
 import { transactionCopy } from './transaction-copy';
-import type { TransactionFormError, TransactionSaveOutcome } from './transaction-copy';
+import type { TransactionDeleteFeedback, TransactionFormError, TransactionSaveOutcome } from './transaction-copy';
 
 export const newTransactionId=()=> 'tx-'+crypto.randomUUID();
 type Options={
@@ -25,10 +25,11 @@ type Options={
   execute:(command:LedgerCommand)=>Promise<SessionCommandResult>; isBusy:()=>boolean;
   adjustmentOpen:boolean; setMessage:(message:string)=>void; onNoActiveAccounts:()=>void;
   onSaved:(outcome:TransactionSaveOutcome)=>void;
+  onDeleteFeedback:(feedback:TransactionDeleteFeedback)=>void;
 };
 
 // Own only transaction UI/draft lifecycle; the confirmed ledger remains in the shared session.
-export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,setMessage,onNoActiveAccounts,onSaved}:Options){
+export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,setMessage,onNoActiveAccounts,onSaved,onDeleteFeedback}:Options){
   const locale = useLocale();
   const { expenses, incomes, allHistoryCats }=categoryDirectory;
   const isActiveAccount=(id?:string)=>accountIsActive(accounts,id);
@@ -105,10 +106,10 @@ export function useTransactionController({accounts,accountOptions,categories,bal
   const removeDetail = async () => {
     if (isBusy() || !detail || !rowAccountsActive(detail)) return;
     const result=await execute({type:'transaction.delete',id:detail.id});
-    if(!result.ok){setMessage(result.error.message);return;}
+    if(!result.ok){onDeleteFeedback({kind:'transaction-delete-error',error:result.error});return;}
     setConfirmDelete(false);
     setDetail(null);
-    setMessage(rowKind(detail) === 'adjustment' ? 'Đã xóa điều chỉnh số dư' : 'Đã xóa giao dịch mẫu');
+    onDeleteFeedback({kind:'transaction-deleted',adjustment:rowKind(detail) === 'adjustment'});
   };
   useEffect(() => {
     if(dialog){if(window.matchMedia('(min-width:1024px)').matches)amountRef.current?.focus();else transactionClose.current?.focus();}

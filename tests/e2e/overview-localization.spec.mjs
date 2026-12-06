@@ -136,9 +136,9 @@ test('DUC-30: Overview localizes without changing ledger values, data, or naviga
   await visitFromOverview(page, en, action(en.viewAllTransactions), '/transactions', en.transactions);
 
   await main.getByRole('region', exact(en.recent)).getByRole('button', { name: en.coffeeRow }).click();
-  const detail = page.getByRole('dialog', exact('Chi tiết giao dịch'));
+  const detail = page.getByRole('dialog', exact('Transaction details'));
   await expect(detail.getByText('Cà phê sáng', { exact: true })).toBeVisible();
-  await detail.getByRole('button', exact('Đóng chi tiết')).click();
+  await detail.getByRole('button', exact('Close details')).click();
   await expect(detail).toHaveCount(0);
   await expect(page).toHaveURL(url => url.pathname === '/');
   expect(writes).toEqual([]);
