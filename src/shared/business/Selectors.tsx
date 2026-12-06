@@ -15,13 +15,15 @@ export function AccountSelector({
   value,
   onChange,
   options,
-  placeholder = 'Chọn tài khoản'
+  placeholder = 'Chọn tài khoản',
+  emptyLabel = 'Không có tài khoản phù hợp',
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  emptyLabel?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -56,7 +58,7 @@ export function AccountSelector({
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
   }}>
  <span id={id + '-label'} className="mk-select-label">{label}</span>
- <button ref={trigger} type="button" disabled={!options.length} role="combobox" aria-labelledby={id + '-label'} aria-expanded={open && options.length > 0} aria-controls={open && options.length ? id + '-list' : undefined} aria-haspopup="listbox" aria-activedescendant={open && options.length ? id + '-' + Math.min(active, options.length - 1) : undefined} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()} onKeyDown={e => {
+ <button ref={trigger} type="button" disabled={!options.length} role="combobox" aria-labelledby={id + '-label'} aria-describedby={id + '-value'} aria-expanded={open && options.length > 0} aria-controls={open && options.length ? id + '-list' : undefined} aria-haspopup="listbox" aria-activedescendant={open && options.length ? id + '-' + Math.min(active, options.length - 1) : undefined} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()} onKeyDown={e => {
       if (e.key === 'Escape' && open) {
         e.preventDefault();
         e.stopPropagation();
@@ -72,18 +74,33 @@ export function AccountSelector({
         if (options[active]) choose(options[active].value);
       } else if (e.key === 'Tab') setOpen(false);
     }}>
- {selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span className="mk-select-copy">{selected.group && <small>{selected.group}</small>}{selected.label ?? selected.value}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span className="mk-select-placeholder">{options.length ? placeholder : 'Không có tài khoản phù hợp'}</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
+ {selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span id={id + '-value'} className="mk-select-copy">{selected.group && <small>{selected.group}</small>}{selected.label ?? selected.value}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span id={id + '-value'} className="mk-select-placeholder">{options.length ? placeholder : emptyLabel}</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
  {open && options.length > 0 && <div id={id + '-list'} role="listbox" aria-labelledby={id + '-label'} className="mk-select-menu">{options.map((o, i) => <div key={o.value} id={id + '-' + i} role="option" aria-selected={o.value === value} className={'mk-select-option ' + (active === i ? 'highlight ' : '') + (o.value === value ? 'chosen' : '')} onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()} onClick={() => choose(o.value)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.group && <small>{o.group}</small>}{o.label ?? o.value}</span>{o.value === value && <Check size={18} className="mk-select-check" />}</div>)}</div>}
  </div>;
 }
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+const defaultCategoryCopy = {
+  label: 'Danh mục',
+  placeholder: 'Chọn danh mục',
+  search: 'Tìm danh mục',
+  searchPlaceholder: 'Tìm danh mục...',
+  clearSearch: 'Xóa tìm kiếm',
+  noResults: 'Không tìm thấy danh mục.',
+  noActive: 'Chưa có danh mục đang hoạt động.',
+  archived: 'Đã lưu trữ',
+  expense: 'Chi tiêu',
+  income: 'Thu nhập',
+  expand: (name: string) => `Mở rộng ${name}`,
+  collapse: (name: string) => `Thu gọn ${name}`,
+};
 export function CategorySelector({
   value,
   onChange,
   groups,
   includeArchived = false,
   retainedId,
-  label = 'Danh mục'
+  copy = defaultCategoryCopy,
+  label = copy.label,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -91,6 +108,7 @@ export function CategorySelector({
   includeArchived?: boolean;
   retainedId?: string;
   label?: string;
+  copy?: typeof defaultCategoryCopy;
 }) {
   const id = useId(),
     root = useRef<HTMLDivElement>(null),
@@ -124,7 +142,7 @@ export function CategorySelector({
     ...g,
     children: (g.children ?? []).filter(c => allowed(c) && (!q || normalize(g.value).includes(q) || normalize(c.value).includes(q)))
   })).filter(g => allowed(g) && (!q || normalize(g.value).includes(q)) || g.children.length);
-  const row = (o: CategoryItem, _path: string) => <button type="button" disabled={!allowed(o)} aria-pressed={value === o.id} className={'mk-category-choice ' + (value === o.id ? 'chosen' : '')} onClick={() => choose(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.value}{o.archived && <small>Đã lưu trữ</small>}</span>{value === o.id && <Check size={18} className="mk-select-check" />}</button>;
+  const row = (o: CategoryItem, _path: string) => <button type="button" disabled={!allowed(o)} aria-pressed={value === o.id} className={'mk-category-choice ' + (value === o.id ? 'chosen' : '')} onClick={() => choose(o.id)}><span className={'mk-select-icon ' + o.tone}><o.Icon size={18} /></span><span className="mk-select-copy">{o.value}{o.archived && <small>{copy.archived}</small>}</span>{value === o.id && <Check size={18} className="mk-select-check" />}</button>;
   return <div className="mk-select-field" ref={root} onBlur={e => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
   }} onKeyDown={e => {
@@ -136,15 +154,15 @@ export function CategorySelector({
     }
   }}>
  <span id={id + '-label'} className="mk-select-label">{label}</span>
- <button ref={trigger} type="button" aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-panel'} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()}>{selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span id={id + '-value'} className="mk-select-copy">{selected.path}{selected.archived && <small>Đã lưu trữ</small>}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span id={id + '-value'} className="mk-select-placeholder">Chọn danh mục</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
- {open && <div id={id + '-panel'} className="mk-category-panel"><div className="mk-category-search"><Search size={18} /><input ref={search} aria-label="Tìm danh mục" placeholder="Tìm danh mục..." value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+ <button ref={trigger} type="button" aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={open ? id + '-panel' : undefined} className={'mk-select-trigger ' + (open ? 'is-open' : '')} onClick={() => open ? setOpen(false) : show()}>{selected ? <><span className={'mk-select-icon ' + selected.tone}><selected.Icon size={18} /></span><span id={id + '-value'} className="mk-select-copy">{selected.path}{selected.archived && <small>{copy.archived}</small>}</span></> : <><span className="mk-select-icon oat"><CircleHelp size={18} /></span><span id={id + '-value'} className="mk-select-placeholder">{copy.placeholder}</span></>}<ChevronDown size={18} className={'mk-select-chevron ' + (open ? 'flipped' : '')} /></button>
+ {open && <div id={id + '-panel'} className="mk-category-panel"><div className="mk-category-search"><Search size={18} /><input ref={search} aria-label={copy.search} placeholder={copy.searchPlaceholder} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
           if (e.key === 'Enter') e.preventDefault();
-        }} />{query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => {
+        }} />{query && <button type="button" aria-label={copy.clearSearch} onClick={() => {
           setQuery('');
           search.current?.focus();
-        }}><X size={16} /></button>}</div><div className="mk-category-scroll">{filtered.length === 0 ? <p className="mk-category-empty">{q ? 'Không tìm thấy danh mục.' : 'Chưa có danh mục đang hoạt động.'}</p> : filtered.map((g, index) => {
+        }}><X size={16} /></button>}</div><div className="mk-category-scroll">{filtered.length === 0 ? <p className="mk-category-empty">{q ? copy.noResults : copy.noActive}</p> : filtered.map((g, index) => {
           const isOpen = !!q || expanded.includes(g.id);
-          return <div key={g.id}>{new Set(groups.map(item=>item.type)).size > 1 && (index === 0 || filtered[index-1].type !== g.type) && <small className="mk-category-kind-heading">{g.type === 'expense' ? 'Chi tiêu' : 'Thu nhập'}</small>}<div className="mk-category-parent">{row(g, g.value)}{g.children.length > 0 && !q && <button type="button" aria-label={(isOpen ? 'Thu gọn ' : 'Mở rộng ') + g.value} aria-expanded={isOpen} className="mk-category-toggle" onClick={() => {
+          return <div key={g.id}>{new Set(groups.map(item=>item.type)).size > 1 && (index === 0 || filtered[index-1].type !== g.type) && <small className="mk-category-kind-heading">{copy[g.type]}</small>}<div className="mk-category-parent">{row(g, g.value)}{g.children.length > 0 && !q && <button type="button" aria-label={(isOpen ? copy.collapse : copy.expand)(g.value)} aria-expanded={isOpen} className="mk-category-toggle" onClick={() => {
                 if (!q) setExpanded(old => old.includes(g.id) ? old.filter(v => v !== g.id) : [...old, g.id]);
               }}><ChevronDown size={18} className={'mk-select-chevron ' + (isOpen ? 'flipped' : '')} /></button>}</div>{isOpen && g.children.length > 0 && <div className="mk-category-children">{g.children.map(c => <React.Fragment key={c.id}>{row(c, g.value + ' / ' + c.value)}</React.Fragment>)}</div>}</div>;
         })}</div></div>}

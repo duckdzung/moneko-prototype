@@ -10,6 +10,7 @@ type Surface = { kind: 'form'; onSubmit: FormEventHandler<HTMLFormElement> } |
 export type DialogSurfaceProps = AccessibleName & Surface & {
   children: ReactNode;
   className?: string;
+  lang?: string;
   onDismiss: () => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   // Existing transaction/recurring controllers own focus across form/detail transitions.
@@ -44,6 +45,7 @@ export function DialogSurface(props: DialogSurfaceProps) {
   const surfaceProps = {
     className: [styles.surface, 'mk-dialog', className].filter(Boolean).join(' '),
     role: 'dialog',
+    lang: props.lang,
     'aria-modal': true as const,
     'aria-busy': props.busy || undefined,
     onClickCapture:(event:React.MouseEvent<HTMLElement>)=>{if(props.busy){event.preventDefault();event.stopPropagation();}},

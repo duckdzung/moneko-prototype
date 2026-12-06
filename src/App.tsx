@@ -2,26 +2,30 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { PrototypeApp } from './app/PrototypeApp';
 import { NavigationGuard } from './app/NavigationGuard';
 import { RouteScreen } from './app/RouteScreen';
+import { recurringPath, reportsPath, routes } from './app/routes';
+import { useLedgerRuntime } from './app/ledger-runtime';
+import { LocaleProvider } from '@/shared/i18n/locale';
 
 const router = createBrowserRouter([{
-  path: '/',
+  path: routes.overview,
   element: <NavigationGuard><PrototypeApp /></NavigationGuard>,
   children: [
     { index: true, element: <RouteScreen screen="overview" /> },
-    { path: 'transactions', element: <RouteScreen screen="history" />, children: [
+    { path: routes.transactions, element: <RouteScreen screen="history" />, children: [
       { index: true, element: <></> },
-      { path: 'recurring', element: <></> },
+      { path: recurringPath, element: <></> },
     ] },
-    { path: 'accounts', element: <RouteScreen screen="accounts" /> },
-    { path: 'settings', element: <RouteScreen screen="settings" /> },
-    { path: 'settings/categories', element: <RouteScreen screen="categories" /> },
-    { path: 'insights', element: <RouteScreen screen="insights" /> },
-    { path: 'insights/reports', element: <RouteScreen screen="reports" /> },
+    { path: routes.accounts, element: <RouteScreen screen="accounts" /> },
+    { path: routes.settings, element: <RouteScreen screen="settings" /> },
+    { path: routes.categories, element: <RouteScreen screen="categories" /> },
+    { path: routes.insights, element: <RouteScreen screen="insights" /> },
+    { path: reportsPath, element: <RouteScreen screen="reports" /> },
     { path: '*', element: <RouteScreen screen="notFound" /> },
   ],
 }]);
 
 function App() {
-  return <RouterProvider router={router} />;
+  const { mock } = useLedgerRuntime();
+  return <LocaleProvider previewEnabled={mock}><RouterProvider router={router} /></LocaleProvider>;
 }
 export default App;

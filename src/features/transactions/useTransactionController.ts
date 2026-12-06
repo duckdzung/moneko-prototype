@@ -8,12 +8,15 @@ import type { getCategoryDirectory } from '@/components/categories/category-dire
 import { flattenCategories } from '@/shared/business/category-options';
 import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { allowDiscard } from '@/shared/business/discard';
+import { useLocale } from '@/shared/i18n/locale';
 import { businessDate as localDate, isoDate, validateTransaction, duplicateSelection, defaultAccount, recentCategoryIds, availableBeforeEdit } from '@/components/transactions/transaction-utils';
 import type { TransactionKind, LedgerCommand } from '@/api/contracts';
 import type { SessionCommandResult } from '@/api/ledger-session';
 import { transactionInputSchema } from '@/api/validation';
 import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import type { TransactionFormProps } from './TransactionForm';
+import { transactionCopy } from './transaction-copy';
+import type { TransactionFormError, TransactionSaveOutcome } from './transaction-copy';
 
 export const newTransactionId=()=> 'tx-'+crypto.randomUUID();
 type Options={
@@ -21,14 +24,17 @@ type Options={
   balances:Record<string,number>; categoryDirectory:ReturnType<typeof getCategoryDirectory>;
   execute:(command:LedgerCommand)=>Promise<SessionCommandResult>; isBusy:()=>boolean;
   adjustmentOpen:boolean; setMessage:(message:string)=>void; onNoActiveAccounts:()=>void;
+  onSaved:(outcome:TransactionSaveOutcome)=>void;
 };
 
 // Own only transaction UI/draft lifecycle; the confirmed ledger remains in the shared session.
-export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,setMessage,onNoActiveAccounts}:Options){
+export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,setMessage,onNoActiveAccounts,onSaved}:Options){
+  const locale = useLocale();
   const { expenses, incomes, allHistoryCats }=categoryDirectory;
   const isActiveAccount=(id?:string)=>accountIsActive(accounts,id);
   const rowAccountsActive=(row:HistoryRow)=>transactionAccountsActive(row,accounts);
-  const [error,setError]=useState('');
+  const [error,setError]=useState<TransactionFormError|null>(null);
+  const clearError=()=>setError(null);
   const [recent, setRecent] = useState<Record<string, string[]>>({
     expense: ['e012', 'e011', 'e041', 'e03'],
     income: ['i011']
@@ -91,7 +97,7 @@ export function useTransactionController({accounts,accountOptions,categories,bal
     setFeeCategory(fc);
     setFeeReplacement(!fc || mode === 'edit' && !!r.feeCategoryId && !resolveFeeCategory(categories,r.feeCategoryId));
     setConfirmDelete(false);
-    setError('');
+    clearError();
     formBaseline.current = JSON.stringify([k, n, a, cat, t, d, r.note ?? '', charge, fc]);
     setDetail(null);
     setDialog(true);
@@ -115,7 +121,10 @@ export function useTransactionController({accounts,accountOptions,categories,bal
   },[dialog,detail,adjustmentOpen]);
   const openTransaction = (initialKind = 'expense', sourceId = defaultAccount(accounts,lastManualAccount.current)) => {
     if (!accountOptions.length) { onNoActiveAccounts(); return; }
-    if (initialKind === 'transfer' && accountOptions.length < 2) { setMessage('Chuyển tiền cần ít nhất 2 tài khoản hoạt động.'); return; }
+    if (initialKind === 'transfer' && accountOptions.length < 2) {
+      setMessage(locale === 'vi' ? 'Chuyển tiền cần ít nhất 2 tài khoản hoạt động.' : transactionCopy.en.transferNeedsAccounts);
+      return;
+    }
     transactionReturnFocus.current=document.activeElement as HTMLElement;
     sourceId = isActiveAccount(sourceId) ? sourceId : defaultAccount(accounts,lastManualAccount.current);
     const nextTarget = target === sourceId || !isActiveAccount(target) ? accountOptions.find(a => a.value !== sourceId)?.value ?? '' : target;
@@ -133,7 +142,7 @@ export function useTransactionController({accounts,accountOptions,categories,bal
     setTarget(nextTarget);
     setAmount('');
     setCategory('');
-    setError('');
+    clearError();
     setNote('');
     setDate(today);
     setFee('');
@@ -143,21 +152,21 @@ export function useTransactionController({accounts,accountOptions,categories,bal
   const openAccountTransfer = (id: string) => openTransaction('transfer', id);
   const close = () => {
     if (savingRef.current) return;
-    if (!allowDiscard(fingerprint(), formBaseline.current)) return;
+    if (!allowDiscard(fingerprint(), formBaseline.current, () => window.confirm(transactionCopy[locale].discard))) return;
     setDialog(false);
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (savingRef.current) return;
     const reason=validateTransaction({kind,amount,account,target,category,date,fee,feeCategory},accounts,categories,editing??undefined);
-    if(reason){setError(reason);return;}
+    if(reason){setError({message:reason});return;}
     const n=Number(amount),charge=kind==='transfer'?Number(fee||0):0;
     const draft={kind:kind as TransactionKind,amount:n,account,target,category,date,fee:charge,feeCategory,note};
-    if(!transactionInputSchema.safeParse(draft).success){setError('Dữ liệu yêu cầu không hợp lệ.');return;}
+    if(!transactionInputSchema.safeParse(draft).success){setError({code:'INVALID_BODY',message:'Dữ liệu yêu cầu không hợp lệ.'});return;}
     savingRef.current = true;
     setSaving(true);
     const result=await execute({type:'transaction.save',id:editing?.id??newTransactionId(),originalId:editing?.id,draft});
-    if(!result.ok){savingRef.current=false;setSaving(false);setError(result.error.message);return;}
+    if(!result.ok){savingRef.current=false;setSaving(false);setError(result.error);return;}
     if (kind === 'transfer' && charge > 0 && resolveFeeCategory(categories,feeCategory) && feeReplacement) setFeePreference(feeCategory);
     lastManualAccount.current=account;
     if(kind!=='transfer'&&formMode!=='edit')setRecent(old=>({...old,[kind]:recentCategoryIds(old[kind]??[],category)}));
@@ -165,15 +174,15 @@ export function useTransactionController({accounts,accountOptions,categories,bal
       savingRef.current = false;
       setSaving(false);
       setDialog(false);
-      setMessage(formMode === 'edit' ? 'Đã cập nhật giao dịch mẫu' : 'Đã lưu giao dịch mẫu');
+      onSaved(formMode === 'edit' ? 'transaction-updated' : 'transaction-saved');
       setEditing(null);
     }, 250);
   };
 
   const reset=useCallback(()=>{
-    setDialog(false);setDetail(null);setEditing(null);setConfirmDelete(false);setError('');
+    setDialog(false);setDetail(null);setEditing(null);setConfirmDelete(false);setError(null);
     transactionReturnFocus.current=null;
   },[]);
-  const form:TransactionFormProps={close,save,saving,formMode,transactionClose,kind,accountOptions,editing,setKind,setCategory,setError,amountRef,amount,setAmount,error,account,setAccount,target,setTarget,fee,setFee,feeItem,feeReplacement,feeCategory,expenses,setFeeCategory,category,incomes,suggestions,insufficient,available,date,setDate,note,setNote};
+  const form:TransactionFormProps={close,save,saving,formMode,transactionClose,kind,accountOptions,editing,setKind,setCategory,clearError,amountRef,amount,setAmount,error,account,setAccount,target,setTarget,fee,setFee,feeItem,feeReplacement,feeCategory,expenses,setFeeCategory,category,incomes,suggestions,insufficient,available,date,setDate,note,setNote};
   return {form,dialog,detail,setDetail,detailClose,confirmDelete,setConfirmDelete,selectTransaction,open,openAccountTransfer,populate,removeDetail,reset,feePreference,setFeePreference};
 }

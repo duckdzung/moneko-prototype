@@ -6,8 +6,9 @@ type AmountInputProps = Omit<ComponentPropsWithRef<'input'>, 'type' | 'value' | 
   digits: string;
   onDigitsChange: (digits: string) => void;
   digitLimit?: number;
+  groupSeparator?: string;
 };
 
-export function AmountInput({ digits, onDigitsChange, digitLimit, ...props }: AmountInputProps) {
-  return <Input {...props} inputMode="numeric" value={formatDigits(digits)} onChange={event => onDigitsChange(amountDigits(event.target.value, digitLimit))} />;
+export function AmountInput({ digits, onDigitsChange, digitLimit, groupSeparator, ...props }: AmountInputProps) {
+  return <Input {...props} inputMode="numeric" value={formatDigits(digits, groupSeparator)} onChange={event => onDigitsChange(amountDigits(event.target.value, digitLimit))} />;
 }
