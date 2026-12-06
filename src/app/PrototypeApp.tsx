@@ -206,7 +206,7 @@ export const PrototypeApp = () => {
   };
 
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}>
-    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} overlays={<>
+    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={pathname === routes.insights ? locale : undefined} overlays={<>
       {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang="vi">
         {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}
         {accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}

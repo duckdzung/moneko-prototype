@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LayoutDashboard, ArrowLeftRight, Wallet, ChartNoAxesCombined, Settings, Plus } from 'lucide-react';
 import { Logo } from '@/shared/brand/Brand';
 import { useLocale } from '@/shared/i18n/locale';
+import type { Locale } from '@/shared/i18n/locale';
 import { IconButton } from '@/shared/ui/Controls';
 import { productSurfaceClass } from '@/styles/product-surface';
 import type { AppView, RouteId } from './routes';
@@ -14,7 +15,7 @@ const nav = [
   { route: 'insights', Icon: ChartNoAxesCombined },
 ] as const;
 
-export function AppShell({ view, show, open, currentMonthNumber, currentYear, children, overlays }: {
+export function AppShell({ view, show, open, currentMonthNumber, currentYear, children, overlays, contentLang }: {
   view: AppView;
   show: (view: RouteId) => void;
   open: () => void;
@@ -22,6 +23,7 @@ export function AppShell({ view, show, open, currentMonthNumber, currentYear, ch
   currentYear: string;
   children: ReactNode;
   overlays: ReactNode;
+  contentLang?: Locale;
 }) {
   const locale = useLocale();
   const copy = shellCopy[locale];
@@ -41,7 +43,7 @@ export function AppShell({ view, show, open, currentMonthNumber, currentYear, ch
       </button>
     </aside>
     {/* The untranslated routes inherit Vietnamese without adding a layout wrapper. */}
-    <main className={'mk-main ' + mainClass} lang={view === 'notFound' ? locale : 'vi'}>
+    <main className={'mk-main ' + mainClass} lang={contentLang ?? (view === 'notFound' ? locale : 'vi')}>
       <header lang={locale}>
         <div>
           <div className="mk-mobile">
