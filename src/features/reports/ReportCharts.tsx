@@ -31,10 +31,11 @@ export function ReportTrend({buckets,granularity,kind,onSelect}:Props){
       <div className={styles.chart} style={{minWidth:shown.length*104}}>
         {!flow&&<svg className={styles.line} viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="var(--mk-primary)" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>}
         <div className={styles.chartColumns} style={{gridTemplateColumns:'repeat('+shown.length+',minmax(0,1fr))'}}>
-          {shown.map(b=><Button key={b.start} className={styles.point} data-report-bucket={b.start} onClick={()=>onSelect(b)} aria-label={shortLabel(b,granularity)+' '+money(flow?b.net:b.closingBalance)+' · '+bucketLabel(b)+(flow?' · Chênh lệch thu chi '+money(b.net)+' · Thu nhập '+money(b.income)+' · Chi tiêu '+money(b.expense):' · Số dư cuối mốc '+money(b.closingBalance))}>
+          {shown.map(b=><Button key={b.start} className={styles.point} data-report-bucket={b.start} onClick={()=>onSelect(b)}>
             <span className={styles.plot} aria-hidden="true">{flow?<><i className={styles.incomeBar} style={{height:b.income/maxFlow*100+'%'}}/><i className={styles.expenseBar} style={{height:b.expense/maxFlow*100+'%'}}/></>:<i className={styles.dot} style={{top:position(b.closingBalance)+'%'}}/>}</span>
             <span>{shortLabel(b,granularity)}</span>
             <span className={styles.pointValue}>{flow?money(b.net):money(b.closingBalance)}</span>
+            <span className="sr-only">{' · '+bucketLabel(b)+(flow?' · Chênh lệch thu chi '+money(b.net)+' · Thu nhập '+money(b.income)+' · Chi tiêu '+money(b.expense):' · Số dư cuối mốc '+money(b.closingBalance))}</span>
           </Button>)}
         </div>
       </div>

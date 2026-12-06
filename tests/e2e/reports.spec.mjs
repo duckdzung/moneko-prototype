@@ -57,6 +57,8 @@ test('DUC-10 AC-05/06/12/13: selected accounts, custom inclusive dates, granular
  await expect(flow(page)).toContainText('130.000 ₫');
  const trend=section(page,'Dòng tiền theo thời gian');
  await expect(trend.locator('[data-report-bucket]')).toHaveCount(1);
+ // Native button name includes both visible label/value and expanded report values.
+ await expect(trend.locator('[data-report-bucket]')).toHaveAccessibleName(/04\/12.*130\.000 ₫.*04\/12\/2026.*Thu nhập 0 ₫.*Chi tiêu 130\.000 ₫/);
  await trend.locator('[data-report-bucket]').click();
  await expect(modal(page)).toContainText('Chi 130.000 ₫');
  await expect(modal(page).locator('[data-transaction-id]')).toHaveCount(2);await close(page);

@@ -40,7 +40,8 @@ jobs:
           mkdir -p /tmp/moneko-msw-audit
           cd /tmp/moneko-msw-audit
           printf '%s\n' '{"private":true,"dependencies":{"msw":"2.15.0"}}' > package.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          # Audit the previously approved isolated dependency graph, not a fresh registry resolution.
+          cp "$GITHUB_WORKSPACE/tests/msw-spike/audit-package-lock.json" package-lock.json
           cp package-lock.json "$GITHUB_WORKSPACE/msw-evidence/audit-package-lock.json"
           test "$(sha256sum package-lock.json | cut -d' ' -f1)" = 2cf51414a46c8b3696eff7b1a0f016905699dd7de91480578f6568bffc83ddf6
           npm audit --json > "$GITHUB_WORKSPACE/msw-evidence/audit.json"
