@@ -37,10 +37,10 @@ import { ruleName } from '@/features/recurring/rule-presentation';
 
 import { useTransactionController, newTransactionId } from '@/features/transactions/useTransactionController';
 import { TransactionForm } from '@/features/transactions/TransactionForm';
-import { transactionSaveMessages } from '@/features/transactions/transaction-copy';
-import type { TransactionSaveOutcome } from '@/features/transactions/transaction-copy';
+import { transactionDeleteMessage, transactionSaveMessages } from '@/features/transactions/transaction-copy';
+import type { TransactionDeleteFeedback, TransactionSaveOutcome } from '@/features/transactions/transaction-copy';
 type AdjustmentDraft = { accountId: string; original?: HistoryRow };
-type AppMessage = { kind: 'legacy'; text: string } | { kind: 'no-active-accounts' } | { kind: 'transaction-save'; outcome: TransactionSaveOutcome };
+type AppMessage = { kind: 'legacy'; text: string } | { kind: 'no-active-accounts' } | { kind: 'transaction-save'; outcome: TransactionSaveOutcome } | TransactionDeleteFeedback;
 
 const recoveryNoticeKeys = ['blocked', 'reviewed', 'failed'] as const;
 
@@ -78,8 +78,10 @@ export const PrototypeApp = () => {
   const onTransactionSaved = useCallback((outcome: TransactionSaveOutcome) => {
     setAppMessage({ kind: 'transaction-save', outcome });
   }, []);
-  const success = message?.kind === 'transaction-save' || (message?.kind === 'legacy' && message.text.startsWith('Đã '));
+  const success = message?.kind === 'transaction-save' || message?.kind === 'transaction-deleted'
+    || (message?.kind === 'legacy' && message.text.startsWith('Đã '));
   const statusText = message?.kind === 'transaction-save' ? transactionSaveMessages[locale][message.outcome]
+    : message?.kind === 'transaction-deleted' || message?.kind === 'transaction-delete-error' ? transactionDeleteMessage(locale, message)
     : message?.kind === 'no-active-accounts' ? copy.noActiveAccounts : message?.text;
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const selectedAccount = accounts.find(a => a.value === selectedAccountId);
@@ -101,6 +103,7 @@ export const PrototypeApp = () => {
     accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen:!!adjustment,setMessage,
     onNoActiveAccounts:()=>show('accounts','no-active-accounts'),
     onSaved:onTransactionSaved,
+    onDeleteFeedback:setAppMessage,
   });
   const actionReason = (action: AccountAction, a: PrototypeAccount) => accountActionReason(action, a.value, balances[a.value] ?? 0, rows, rules)||(action==='delete'?budgetAccountDeleteReason(snapshot.budgets,a.value):'');
   const confirmAccountAction = async () => {
@@ -120,7 +123,7 @@ export const PrototypeApp = () => {
   const accountDetailVisible = view === 'accounts' && !!selectedAccount && !detail && !dialog && !accountForm && !adjustment && !accountAction;
   const accountDetailSuccess: { text: string; lang: Locale } | undefined = success && statusText ? {
     text: statusText,
-    lang: message?.kind === 'transaction-save' ? locale : 'vi',
+    lang: message?.kind === 'legacy' ? 'vi' : locale,
   } : undefined;
   const openAdjustment = (id: string, original?: HistoryRow) => {
     if (!isActiveAccount(id)) return;
@@ -206,14 +209,14 @@ export const PrototypeApp = () => {
   };
 
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}>
-    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={view === 'overview' || pathname === routes.insights ? locale : undefined} overlays={<>
+    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={view === 'overview' || pathname === routes.insights || pathname === routes.transactions ? locale : undefined} overlays={<>
       {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang="vi">
         {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}
         {accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}
         {accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} busy={busy} onClose={() => {if(!isBusy())setAccountAction(null);}} onConfirm={confirmAccountAction} />}
         {adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}
       </div>}
-      {detail && <div lang="vi"><TransactionDetail detail={detail} detailClose={detailClose} isBusy={isBusy} busy={busy} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} setDetail={setDetail} allHistoryCats={allHistoryCats} accountLabel={accountLabel} activeAccountCount={accountOptions.length} rowAccountsActive={rowAccountsActive} populate={populate} openAdjustment={openAdjustment} removeDetail={removeDetail} /></div>}
+      {detail && <TransactionDetail detail={detail} detailClose={detailClose} isBusy={isBusy} busy={busy} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} setDetail={setDetail} allHistoryCats={allHistoryCats} activeAccountCount={accountOptions.length} rowAccountsActive={rowAccountsActive} populate={populate} openAdjustment={openAdjustment} removeDetail={removeDetail} />}
       {dialog && <TransactionForm {...form} />}
     </>}>
       {notice && <div className="mk-message" lang={locale} role="alert"><div>

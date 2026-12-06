@@ -98,8 +98,153 @@ export const transactionCopy = {
   },
 } satisfies Record<Locale, object>;
 
+const viHistoryCopy = {
+  history: 'Lịch sử',
+  recurring: 'Định kỳ',
+  all: 'Tất cả',
+  adjustment: 'Điều chỉnh',
+  spending: 'Chi tiêu',
+  month: (month: number) => `Tháng ${month}`,
+  monthYear: (month: string, year: string) => `${month}, ${year}`,
+  chooseMonth: 'Chọn tháng và năm',
+  previousMonth: 'Tháng trước',
+  nextMonth: 'Tháng sau',
+  previousYear: 'Năm trước',
+  nextYear: 'Năm sau',
+  currentMonth: 'Tháng hiện tại',
+  search: 'Tìm ghi chú',
+  searchPlaceholder: 'Tìm ghi chú...',
+  filter: 'Bộ lọc',
+  activeFilters: (count: number) => `Bộ lọc, ${count} điều kiện`,
+  filterDialog: 'Bộ lọc giao dịch',
+  closeFilter: 'Đóng bộ lọc',
+  period: 'Thời gian',
+  viewedMonth: 'Theo tháng đang xem',
+  customRange: 'Khoảng ngày tùy chỉnh',
+  from: 'Từ ngày',
+  to: 'Đến ngày',
+  invalidRange: 'Chọn khoảng ngày hợp lệ.',
+  allAccounts: 'Tất cả tài khoản',
+  categoryTypes: 'Chi tiêu hoặc thu nhập',
+  allCategories: 'Tất cả danh mục',
+  parentCategoryHint: 'Chọn danh mục cha bao gồm các danh mục con.',
+  reset: 'Đặt lại',
+  apply: 'Áp dụng',
+  rangeChip: 'Khoảng tùy chỉnh',
+  clearFilters: 'Xóa bộ lọc',
+  count: (count: number) => `${count} giao dịch`,
+  list: 'Danh sách giao dịch',
+  noResults: 'Không tìm thấy giao dịch',
+  noResultsHint: 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.',
+  empty: 'Chưa có giao dịch trong kỳ',
+  emptyHint: 'Thêm giao dịch hoặc chọn khoảng thời gian khác.',
+  clearFiltersAndSearch: 'Xóa bộ lọc và tìm kiếm',
+  detail: {
+    title: 'Chi tiết giao dịch',
+    close: 'Đóng chi tiết',
+    fee: 'Phí chuyển tiền',
+    note: 'Ghi chú',
+    readOnly: 'Giao dịch chỉ đọc. Khôi phục tất cả tài khoản liên quan trước khi chỉnh sửa hoặc xóa.',
+    duplicateHint: 'Chọn lại tài khoản đang hoạt động trong bản sao.',
+    edit: 'Chỉnh sửa',
+    duplicate: 'Sao chép',
+    delete: 'Xóa giao dịch',
+    confirmTitle: 'Xóa giao dịch này?',
+    confirmAdjustment: 'Khoản chênh lệch sẽ được hoàn tác khỏi số dư. Không ảnh hưởng thu chi hoặc ngân sách. Không thể hoàn tác thao tác xóa.',
+    confirmTransaction: 'Số dư và tổng thu chi sẽ được tính lại. Không thể hoàn tác.',
+    cancel: 'Hủy',
+    confirm: 'Xác nhận xóa',
+    deleted: 'Đã xóa giao dịch mẫu',
+    adjustmentDeleted: 'Đã xóa điều chỉnh số dư',
+  },
+};
+
+const englishMonth = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
+
+export const historyCopy = {
+  vi: viHistoryCopy,
+  en: {
+    history: 'History',
+    recurring: 'Recurring',
+    all: 'All',
+    adjustment: 'Adjustment',
+    spending: 'Spending',
+    month: (month: number) => englishMonth.format(Date.UTC(2000, month - 1, 1)),
+    monthYear: (month: string, year: string) => `${month} ${year}`,
+    chooseMonth: 'Choose month and year',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    previousYear: 'Previous year',
+    nextYear: 'Next year',
+    currentMonth: 'Current month',
+    search: 'Search notes',
+    searchPlaceholder: 'Search notes…',
+    filter: 'Filters',
+    activeFilters: (count: number) => `Filters, ${count} ${count === 1 ? 'condition' : 'conditions'}`,
+    filterDialog: 'Transaction filters',
+    closeFilter: 'Close filters',
+    period: 'Date range',
+    viewedMonth: 'Selected month',
+    customRange: 'Custom date range',
+    from: 'From date',
+    to: 'To date',
+    invalidRange: 'Choose a valid date range.',
+    allAccounts: 'All accounts',
+    categoryTypes: 'Expense or income',
+    allCategories: 'All categories',
+    parentCategoryHint: 'Selecting a parent category includes its subcategories.',
+    reset: 'Reset',
+    apply: 'Apply',
+    rangeChip: 'Custom range',
+    clearFilters: 'Clear filters',
+    count: (count: number) => `${count} ${count === 1 ? 'transaction' : 'transactions'}`,
+    list: 'Transaction list',
+    noResults: 'No matching transactions',
+    noResultsHint: 'Try changing your search or filters.',
+    empty: 'No transactions in this period',
+    emptyHint: 'Add a transaction or choose a different date range.',
+    clearFiltersAndSearch: 'Clear filters and search',
+    detail: {
+      title: 'Transaction details',
+      close: 'Close details',
+      fee: 'Transfer fee',
+      note: 'Note',
+      readOnly: 'This transaction is read-only. Restore all related accounts before editing or deleting it.',
+      duplicateHint: 'Choose active accounts for the copy.',
+      edit: 'Edit',
+      duplicate: 'Duplicate',
+      delete: 'Delete transaction',
+      confirmTitle: 'Delete this transaction?',
+      confirmAdjustment: 'This adjustment will be reversed in your balance. Income, spending, and budgets will not change. Deletion cannot be undone.',
+      confirmTransaction: 'Balances and totals for income and spending will be recalculated. This cannot be undone.',
+      cancel: 'Cancel',
+      confirm: 'Confirm deletion',
+      deleted: 'Sample transaction deleted',
+      adjustmentDeleted: 'Balance adjustment deleted',
+    },
+  },
+} satisfies Record<Locale, typeof viHistoryCopy>;
+
 type ErrorCode = Extract<SessionCommandResult, { ok: false }>['error']['code'];
 export type TransactionFormError = { message: string; code?: ErrorCode };
+type TransactionDeleteError = Extract<SessionCommandResult, { ok: false }>['error'];
+export type TransactionDeleteFeedback =
+  | { kind: 'transaction-deleted'; adjustment: boolean }
+  | { kind: 'transaction-delete-error'; error: TransactionDeleteError };
+
+export function transactionDeleteMessage(locale: Locale, feedback: TransactionDeleteFeedback): string {
+  if (feedback.kind === 'transaction-deleted') {
+    const { deleted, adjustmentDeleted } = historyCopy[locale].detail;
+    return feedback.adjustment ? adjustmentDeleted : deleted;
+  }
+  const { code, message } = feedback.error;
+  if (locale === 'vi') return message;
+  if (code === 'NOT_FOUND') return 'This transaction no longer exists.';
+  if (code === 'RECONCILIATION_REQUIRED') return 'The result is unknown. Reconcile the data before continuing.';
+  if (code === 'BUSY') return 'Another action is in progress. Try again once it finishes.';
+  if (message === 'Khôi phục tài khoản trước khi xóa giao dịch.') return 'Restore the account before deleting this transaction.';
+  return 'Could not delete this transaction.';
+}
 
 // The legacy validators return Vietnamese strings. Translate known results at
 // the form boundary rather than changing validation or the wire contract.
