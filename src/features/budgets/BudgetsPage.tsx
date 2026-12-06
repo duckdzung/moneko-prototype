@@ -3,9 +3,10 @@ import { Plus, X, ChevronRight } from 'lucide-react';
 import { Button, IconButton, Alert } from '@/shared/ui/Controls';
 import { DialogSurface } from '@/shared/ui/DialogSurface';
 import { BudgetProgress } from '@/shared/business/BudgetProgress';
+import { budgetProgressCopy } from '@/shared/business/budget-progress-copy';
 import { money, prettyDate } from '@/shared/business/money';
 import { BudgetForm } from './BudgetForm';
-import { budgetCopy, budgetErrorMessage, englishBudgetProgress } from './budget-copy';
+import { budgetCopy, budgetErrorMessage } from './budget-copy';
 import type { BudgetCommandError } from './budget-copy';
 import { useDraftNavigation } from '@/shared/business/draft-navigation';
 import { useLocale } from '@/shared/i18n/locale';
@@ -21,7 +22,7 @@ type Props={snapshot:LedgerSnapshot;budgets:BudgetView[];rows:HistoryRow[];block
 export function BudgetsPage({snapshot,budgets,rows,blocked,execute,onSelectTransaction}:Props){
   const locale=useLocale();
   const copy=budgetCopy[locale];
-  const progressCopy=locale==='en'?englishBudgetProgress:undefined;
+  const progressCopy=budgetProgressCopy[locale];
   const [form,setForm]=useState<string|null>(null);
   const [detail,setDetail]=useState<string|null>(null);
   const [historyStart,setHistoryStart]=useState<string|null>(null);
