@@ -1,0 +1,104 @@
+name: DUC-24 isolated desktop Tauri probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-desktop-spike.yml'
+      - 'tests/native-spike/**'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      rust: ${{ steps.toolchain.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare isolated crate and resolve once
+        id: toolchain
+        shell: bash
+        run: |
+          python3 tests/native-spike/desktop.py prepare
+          rust_version="$(rustup run stable rustc --version | cut -d ' ' -f 2)"
+          echo "rust=$rust_version" >> "$GITHUB_OUTPUT"
+          mkdir -p native-evidence
+          rustup run stable rustc --version --verbose > native-evidence/rust.txt
+          rustup run stable cargo generate-lockfile --manifest-path tests/native-spike/src-tauri/Cargo.toml
+          cp tests/native-spike/src-tauri/Cargo.lock native-evidence/
+          (cd native-evidence && sha256sum Cargo.lock > Cargo.lock.sha256)
+          git diff --exit-code -- package.json yarn.lock src vite.config.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-candidate-lock
+          path: native-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      RUST_VERSION: ${{ needs.resolve.outputs.rust }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/tests/native-spike/src-tauri/target
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-candidate-lock
+          path: native-lock
+      - name: Verify same candidate lock and prepare isolated fixture
+        shell: bash
+        run: |
+          python tests/native-spike/desktop.py prepare
+          python -c "import hashlib,pathlib; p=pathlib.Path('native-lock'); assert hashlib.sha256((p/'Cargo.lock').read_bytes()).hexdigest()==(p/'Cargo.lock.sha256').read_text().split()[0]"
+          cp native-lock/Cargo.lock tests/native-spike/src-tauri/Cargo.lock
+          mkdir -p native-evidence
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup run "$RUST_VERSION" rustc --version --verbose | tee native-evidence/rust.txt
+          uname -a > native-evidence/platform.txt
+      - name: Verify unchanged web build and unit tests
+        shell: bash
+        run: |
+          yarn install --frozen-lockfile --non-interactive
+          yarn test
+          yarn build
+          test ! -e dist/mockServiceWorker.js
+          if grep -rEl 'MOCK_ACTIVATE|INTEGRITY_CHECK_REQUEST' dist/assets; then exit 1; fi
+          git diff --exit-code -- package.json yarn.lock src vite.config.ts
+      - name: Capture candidate dependency graph
+        shell: bash
+        run: |
+          rustup run "$RUST_VERSION" cargo tree --locked --manifest-path tests/native-spike/src-tauri/Cargo.toml > native-evidence/cargo-tree.txt
+          cp tests/native-spike/src-tauri/Cargo.lock native-evidence/
+      - name: Compile native shell using embedded unchanged web dist
+        shell: bash
+        run: |
+          rustup run "$RUST_VERSION" cargo build --locked --features custom-protocol --manifest-path tests/native-spike/src-tauri/Cargo.toml 2>&1 | tee native-evidence/build.log
+          cmp native-lock/Cargo.lock tests/native-spike/src-tauri/Cargo.lock
+      - name: Attempt local native document-load smoke
+        shell: bash
+        run: python tests/native-spike/desktop.py smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-desktop-${{ matrix.os }}-evidence
+          path: native-evidence/
+          if-no-files-found: error
+          retention-days: 7
