@@ -1,6 +1,6 @@
 # Moneko
 
-Personal finance web prototype. Vietnamese UI, Oat & Cocoa design, integer VND and Vietnam business dates. Web-first, cross-platform-ready; no native runtime, real authentication, persistence, sync or production backend is implemented.
+Personal finance web prototype. Vietnamese and English UI, Oat & Cocoa design, integer VND and Vietnam business dates. Web-first, cross-platform-ready; no native runtime, real authentication, ledger persistence, sync or production backend is implemented.
 
 ## Local setup
 
@@ -13,7 +13,7 @@ yarn dev:mock
 
 Explicit prototype mode starts MSW and a deterministic in-memory ledger. Refresh resets sample data. No financial information should be entered. Open the URL printed by Vite. Do not expose development servers to untrusted networks.
 
-Vietnamese is the default. In prototype mode, **Cài đặt → English preview** switches navigation and the transaction form to English for the current session. Other screens remain Vietnamese. The standard HTTP build does not expose the preview. Locale does not change VND amounts, Vietnam business dates, account/category names, or ledger commands.
+The app starts in Vietnamese on a first visit, regardless of browser language. In either build, choose **Cài đặt → English** or **Settings → Tiếng Việt**. The browser stores only the `vi` or `en` preference for the current origin and uses it on reload, including during startup. Changing language does not persist ledger data or change VND amounts, Vietnam business dates, account/category names, or ledger commands.
 
 ```sh
 yarn build

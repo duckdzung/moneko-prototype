@@ -1,0 +1,6 @@
+{
+  "loading": "Đang tải dữ liệu…",
+  "failureTitle": "Không thể kết nối dữ liệu",
+  "failureDescription": "Kiểm tra cấu hình API hoặc kết nối mạng. Không tự động chuyển sang dữ liệu mẫu.",
+  "retry": "Thử lại"
+}

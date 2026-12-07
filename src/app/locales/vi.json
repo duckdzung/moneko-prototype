@@ -24,12 +24,17 @@
     "description": "Kiểm tra đường dẫn hoặc quay về tổng quan.",
     "back": "Về tổng quan"
   },
-  "nextLocaleLabel": "English preview",
+  "nextLocaleLabel": "English",
   "discardDraft": "Bỏ thay đổi chưa lưu?",
   "noActiveAccounts": "Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.",
+  "transferNeedsAccounts": "Chuyển tiền cần ít nhất 2 tài khoản hoạt động.",
   "dismissNotice": "Đóng thông báo",
   "recurringError": "Chưa xử lý được kỳ định kỳ",
   "retry": "Thử lại",
+  "sessionNotice": {
+    "transport": "Không thể thực hiện yêu cầu API.",
+    "recurringSync": "Chưa đồng bộ được giao dịch định kỳ."
+  },
   "recovery": {
     "blocked": "Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.",
     "reviewed": "Đã tải dữ liệu để đối chiếu. Kiểm tra giao dịch trước khi mở lại thao tác; kết quả ghi trước đó vẫn có thể chưa xác định.",

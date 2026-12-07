@@ -6,23 +6,21 @@ export type AccountAction = 'archive' | 'restore' | 'delete';
 type RuleReference = { kind: string; account: string; target?: string; status: string };
 
 export { money, formatDigits } from '../../shared/business/money.js';
-export const accountGroups = [
-  { type: 'cash', label: 'Tiền mặt' },
-  { type: 'bank', label: 'Tài khoản ngân hàng' },
-  { type: 'ewallet', label: 'Ví điện tử' }
-];
-export const accountTypeLabel = (type: string) => accountGroups.find(g => g.type === type)?.label ?? type;
+export const accountTypes = ['cash', 'bank', 'ewallet'] as const satisfies readonly AccountType[];
 
 const normalizedAccountName = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi-VN');
-export function getAccountDirectory<T extends AccountRecord>(accounts: T[]) {
-  const accountLabel = (id?: string) => {
-    const a = accounts.find(item => item.value === id);
+export function getAccountDirectory<T extends AccountRecord>(
+  accounts: T[],
+  archivedName = (name: string) => name + ' · Đã lưu trữ',
+) {
+  const displayLabel = (a?: T) => {
     if (!a) return '—';
     const duplicate = accounts.some(item => item.value !== a.value && normalizedAccountName(item.label) === normalizedAccountName(a.label));
-    return duplicate ? a.label + ' · #' + a.serial : a.label;
+    const name = duplicate ? a.label + ' · #' + a.serial : a.label;
+    return a.archived ? archivedName(name) : name;
   };
-  const allOptions = accounts.map(a => ({ ...a, label: accountLabel(a.value) + (a.archived ? ' · Đã lưu trữ' : '') }));
-  return { accountLabel: (id?: string) => { const a = accounts.find(item => item.value === id); return accountLabel(id) + (a?.archived ? ' · Đã lưu trữ' : ''); }, accountOptions: allOptions.filter(a => !a.archived), allAccountOptions: allOptions };
+  const allOptions = accounts.map(a => ({ ...a, label: displayLabel(a) }));
+  return { accountLabel: (id?: string) => displayLabel(accounts.find(item => item.value === id)), accountOptions: allOptions.filter(a => !a.archived), allAccountOptions: allOptions };
 }
 export const rowKind = (r: LedgerRow) => r.kind;
 export function rowAccountEffect(r: LedgerRow, a: string) {

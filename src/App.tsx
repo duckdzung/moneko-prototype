@@ -3,8 +3,8 @@ import { PrototypeApp } from './app/PrototypeApp';
 import { NavigationGuard } from './app/NavigationGuard';
 import { RouteScreen } from './app/RouteScreen';
 import { recurringPath, reportsPath, routes } from './app/routes';
-import { useLedgerRuntime } from './app/ledger-runtime';
 import { LocaleProvider } from '@/shared/i18n/locale';
+import type { Locale } from '@/shared/i18n/locale';
 
 const router = createBrowserRouter([{
   path: routes.overview,
@@ -24,8 +24,7 @@ const router = createBrowserRouter([{
   ],
 }]);
 
-function App() {
-  const { mock } = useLedgerRuntime();
-  return <LocaleProvider previewEnabled={mock}><RouterProvider router={router} /></LocaleProvider>;
+function App({ initialLocale }: { initialLocale: Locale }) {
+  return <LocaleProvider initialLocale={initialLocale}><RouterProvider router={router} /></LocaleProvider>;
 }
 export default App;

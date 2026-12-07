@@ -52,7 +52,7 @@ test('DUC-28: Reports localize business dates, validation and drill-down through
 
   await page.getByRole('button', exact('Cài đặt')).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await page.getByRole('button', exact('English preview')).click();
+  await page.getByRole('button', exact('English')).click();
   await expect(html).toHaveAttribute('lang', 'en');
 
   const english = await openReports(page, {

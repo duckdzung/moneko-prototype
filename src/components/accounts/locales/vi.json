@@ -1,0 +1,164 @@
+{
+  "types": {
+    "cash": "Tiền mặt",
+    "bank": "Tài khoản ngân hàng",
+    "ewallet": "Ví điện tử"
+  },
+  "common": {
+    "accountName": "Tên tài khoản",
+    "accountType": "Loại tài khoản",
+    "openingBalance": "Số dư ban đầu",
+    "currentBalance": "Số dư hiện tại",
+    "negativeBalance": "Số dư âm",
+    "totalBalance": "Tổng số dư hiện tại",
+    "archivedName": "{name} · Đã lưu trữ",
+    "close": "Đóng",
+    "saveChanges": "Lưu thay đổi",
+    "discard": "Bỏ thay đổi chưa lưu?",
+    "amountSuffix": "₫"
+  },
+  "list": {
+    "groups": {
+      "cash": "Tiền mặt",
+      "bank": "Tài khoản ngân hàng",
+      "ewallet": "Ví điện tử"
+    },
+    "totalLabel": "Tổng số dư tài khoản",
+    "totalHeading": "Tổng số dư",
+    "summary": {
+      "one": "{count} tài khoản · Số dư hiện tại",
+      "other": "{count} tài khoản · Số dư hiện tại"
+    },
+    "count": {
+      "one": "{count} tài khoản",
+      "other": "{count} tài khoản"
+    },
+    "emptyTitle": "Chưa có tài khoản hoạt động",
+    "emptyDescription": "Thêm tài khoản hoặc khôi phục tài khoản đã lưu trữ.",
+    "viewAccount": "Xem tài khoản",
+    "archived": "Tài khoản đã lưu trữ ({count})"
+  },
+  "detail": {
+    "title": "Chi tiết tài khoản",
+    "options": "Tùy chọn tài khoản",
+    "close": "Đóng chi tiết tài khoản",
+    "currency": "Tiền tệ",
+    "note": "Ghi chú",
+    "archivedWarning": "Tài khoản đã lưu trữ. Khôi phục trước khi ghi nhận hoặc chỉnh sửa giao dịch.",
+    "transfer": "Chuyển tiền",
+    "transferDisabled": "Chuyển tiền cần ít nhất 2 tài khoản hoạt động.",
+    "history": "Lịch sử giao dịch",
+    "count": {
+      "one": "{count} giao dịch",
+      "other": "{count} giao dịch"
+    },
+    "emptyTitle": "Chưa có giao dịch",
+    "emptyDescription": "Giao dịch của tài khoản này sẽ xuất hiện tại đây."
+  },
+  "form": {
+    "add": "Thêm tài khoản",
+    "edit": "Chỉnh sửa tài khoản",
+    "create": "Tạo tài khoản",
+    "namePlaceholder": "Ví dụ: Tiền mặt, ngân hàng...",
+    "openingLocked": "Tài khoản đã có giao dịch. Dùng Điều chỉnh số dư nếu cần sửa số dư thực tế.",
+    "icon": "Biểu tượng",
+    "color": "Màu sắc",
+    "note": "Ghi chú (không bắt buộc)",
+    "notePlaceholder": "Ghi chú về tài khoản",
+    "invalid": "Nhập tên tài khoản và số dư VND hợp lệ.",
+    "icons": {
+      "cash": "Tiền mặt",
+      "bank": "Ngân hàng",
+      "ewallet": "Ví điện tử",
+      "wallet": "Ví tiền",
+      "card": "Thẻ",
+      "savings": "Tiết kiệm",
+      "work": "Công việc",
+      "gift": "Quà tặng",
+      "investment": "Đầu tư",
+      "family": "Gia đình"
+    },
+    "colors": {
+      "green": "Xanh lá",
+      "blue": "Xanh dương",
+      "oat": "Nâu kem",
+      "amber": "Vàng",
+      "pink": "Hồng"
+    }
+  },
+  "adjustment": {
+    "create": "Điều chỉnh số dư",
+    "edit": "Chỉnh sửa điều chỉnh",
+    "editWarning": "Thay đổi khoản điều chỉnh cũ sẽ tính lại số dư hiện tại, không sửa các giao dịch khác.",
+    "createWarning": "Hãy kiểm tra giao dịch bị thiếu hoặc nhập trùng trước khi điều chỉnh số dư.",
+    "amount": "Khoản điều chỉnh",
+    "target": "Số dư thực tế",
+    "negative": "Khoản điều chỉnh âm",
+    "previous": "Điều chỉnh cũ",
+    "next": "Điều chỉnh mới",
+    "difference": "Chênh lệch",
+    "resultingBalance": "Số dư sau điều chỉnh",
+    "zeroEdit": "Muốn bỏ khoản điều chỉnh, hãy xóa giao dịch điều chỉnh.",
+    "zeroCreate": "Số dư đã khớp, không cần tạo giao dịch.",
+    "unsafeAmount": "Số tiền vượt giới hạn số nguyên an toàn.",
+    "exclusion": "Không tính khoản điều chỉnh vào thu nhập, chi tiêu hoặc ngân sách.",
+    "reason": "Lý do (không bắt buộc)",
+    "reasonPlaceholder": "Ví dụ: Đối chiếu số dư cuối ngày",
+    "confirm": "Xác nhận điều chỉnh",
+    "invalid": "Nhập số tiền VND hợp lệ và khác 0 hoặc thay đổi ghi chú."
+  },
+  "action": {
+    "archive": {
+      "title": "Lưu trữ tài khoản",
+      "button": "Lưu trữ",
+      "description": "Tài khoản sẽ được ẩn khỏi danh sách hoạt động. Lịch sử giao dịch được giữ nguyên và có thể khôi phục bất cứ lúc nào."
+    },
+    "restore": {
+      "title": "Khôi phục tài khoản",
+      "button": "Khôi phục",
+      "description": "Tài khoản sẽ trở lại danh sách hoạt động và có thể dùng cho giao dịch mới."
+    },
+    "delete": {
+      "title": "Xóa tài khoản",
+      "button": "Xóa",
+      "description": "Tài khoản sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác."
+    },
+    "balance": "Số dư tài khoản",
+    "totalAfterDelete": "Tổng số dư sau khi xóa",
+    "acknowledge": "Đã hiểu",
+    "cancel": "Hủy"
+  },
+  "success": {
+    "created": "Đã tạo tài khoản mẫu",
+    "updated": "Đã cập nhật tài khoản mẫu",
+    "archived": "Đã lưu trữ tài khoản",
+    "restored": "Đã khôi phục tài khoản",
+    "deleted": "Đã xóa tài khoản mẫu",
+    "adjusted": "Đã điều chỉnh số dư",
+    "adjustment-updated": "Đã cập nhật điều chỉnh số dư"
+  },
+  "errors": {
+    "blocks": {
+      "archiveNonzero": "Chỉ có thể lưu trữ khi số dư bằng 0. Chuyển tiền hoặc điều chỉnh số dư trước.",
+      "archiveActiveRules": "Tài khoản còn giao dịch định kỳ hoạt động. Tạm dừng hoặc đổi tài khoản của quy tắc trước.",
+      "deleteTransactions": "Tài khoản đã có giao dịch, không thể xóa. Hãy sử dụng Lưu trữ để giữ lịch sử.",
+      "deleteRules": "Tài khoản còn được tham chiếu bởi quy tắc định kỳ. Xóa hoặc đổi tài khoản của quy tắc trước.",
+      "deleteBudgets": "Tài khoản còn được ngân sách tham chiếu: {names}. Đổi phạm vi ngân sách trước khi xóa. Nếu còn tham chiếu ở kỳ đã kết thúc, hãy lưu trữ tài khoản hoặc xóa ngân sách liên quan.",
+      "fallback": "Không thể thực hiện thao tác này trên tài khoản."
+    },
+    "invalidAdjustment": "Khoản điều chỉnh hoặc tài khoản không hợp lệ.",
+    "invalidOriginalAdjustment": "Khoản điều chỉnh gốc không hợp lệ.",
+    "restoreToEdit": "Khôi phục tài khoản trước khi chỉnh sửa.",
+    "openingLocked": "Tài khoản đã có giao dịch. Dùng Điều chỉnh số dư.",
+    "invalidStatus": "Trạng thái tài khoản không hợp lệ.",
+    "unsafeLedger": "Tổng giá trị dữ liệu vượt giới hạn số nguyên VND an toàn của prototype. Hãy giảm số tiền.",
+    "notFound": "Tài khoản không còn tồn tại.",
+    "invalidBody": "Dữ liệu yêu cầu không hợp lệ.",
+    "conflict": "Dữ liệu đã thay đổi. Hãy kiểm tra trước khi thử lại.",
+    "busy": "Đang xử lý thao tác khác. Vui lòng thử lại sau.",
+    "reconciliationRequired": "Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.",
+    "transport": "Không thể kết nối API.",
+    "saveFallback": "Không thể lưu thay đổi. Hãy kiểm tra thông tin và thử lại.",
+    "actionFallback": "Không thể hoàn tất thao tác này. Hãy kiểm tra thông tin và thử lại."
+  }
+}

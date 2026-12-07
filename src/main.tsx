@@ -40,10 +40,36 @@ import { productSurfaceClass } from './styles/product-surface';
 import App from './App.tsx';
 import { bootstrapLedger } from './app/bootstrap-ledger';
 import { LedgerRuntimeContext } from './app/ledger-runtime';
+import { resolveStartupCopy } from './app/startup/startup-copy';
+import { readLocalePreference } from './shared/i18n/locale-preference';
 import { Button } from './shared/ui/Controls';
-const root=createRoot(document.getElementById('root')!);
-function boot(){
-  root.render(<main className={productSurfaceClass}><p role="status">Đang tải dữ liệu…</p></main>);
-  void bootstrapLedger().then(runtime=>root.render(<StrictMode><LedgerRuntimeContext.Provider value={runtime}><App /></LedgerRuntimeContext.Provider></StrictMode>)).catch(()=>root.render(<main className={productSurfaceClass}><h1>Không thể kết nối dữ liệu</h1><p role="alert">Kiểm tra cấu hình API hoặc kết nối mạng. Không tự động chuyển sang dữ liệu mẫu.</p><Button onClick={boot}>Thử lại</Button></main>));
+
+const startupLocale = readLocalePreference();
+document.documentElement.lang = startupLocale;
+const startupCopy = resolveStartupCopy(startupLocale);
+const root = createRoot(document.getElementById('root')!);
+
+function boot() {
+  root.render(
+    <main className={productSurfaceClass} lang={startupLocale}>
+      <p role="status">{startupCopy.loading}</p>
+    </main>,
+  );
+  void bootstrapLedger()
+    .then(runtime => root.render(
+      <StrictMode>
+        <LedgerRuntimeContext.Provider value={runtime}>
+          <App initialLocale={startupLocale} />
+        </LedgerRuntimeContext.Provider>
+      </StrictMode>,
+    ))
+    .catch(() => root.render(
+      <main className={productSurfaceClass} lang={startupLocale}>
+        <h1>{startupCopy.failureTitle}</h1>
+        <p role="alert">{startupCopy.failureDescription}</p>
+        <Button onClick={boot}>{startupCopy.retry}</Button>
+      </main>,
+    ));
 }
+
 boot();

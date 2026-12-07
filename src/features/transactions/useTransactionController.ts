@@ -23,13 +23,13 @@ type Options={
   accounts:PrototypeAccount[]; accountOptions:PrototypeAccount[]; categories:CategoryRecord[];
   balances:Record<string,number>; categoryDirectory:ReturnType<typeof getCategoryDirectory>;
   execute:(command:LedgerCommand)=>Promise<SessionCommandResult>; isBusy:()=>boolean;
-  adjustmentOpen:boolean; setMessage:(message:string)=>void; onNoActiveAccounts:()=>void;
+  adjustmentOpen:boolean; onTransferNeedsAccounts:()=>void; onNoActiveAccounts:()=>void;
   onSaved:(outcome:TransactionSaveOutcome)=>void;
   onDeleteFeedback:(feedback:TransactionDeleteFeedback)=>void;
 };
 
 // Own only transaction UI/draft lifecycle; the confirmed ledger remains in the shared session.
-export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,setMessage,onNoActiveAccounts,onSaved,onDeleteFeedback}:Options){
+export function useTransactionController({accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen,onTransferNeedsAccounts,onNoActiveAccounts,onSaved,onDeleteFeedback}:Options){
   const locale = useLocale();
   const { expenses, incomes, allHistoryCats }=categoryDirectory;
   const isActiveAccount=(id?:string)=>accountIsActive(accounts,id);
@@ -123,7 +123,7 @@ export function useTransactionController({accounts,accountOptions,categories,bal
   const openTransaction = (initialKind = 'expense', sourceId = defaultAccount(accounts,lastManualAccount.current)) => {
     if (!accountOptions.length) { onNoActiveAccounts(); return; }
     if (initialKind === 'transfer' && accountOptions.length < 2) {
-      setMessage(locale === 'vi' ? 'Chuyển tiền cần ít nhất 2 tài khoản hoạt động.' : transactionCopy.en.transferNeedsAccounts);
+      onTransferNeedsAccounts();
       return;
     }
     transactionReturnFocus.current=document.activeElement as HTMLElement;

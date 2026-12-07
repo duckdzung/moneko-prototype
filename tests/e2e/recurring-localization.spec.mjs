@@ -55,7 +55,7 @@ test('DUC-33: Recurring localizes without changing rule commands or generated tr
   await page.goto('/');
   await checkSeedRule(page, await openRecurring(page, vi), vi);
   await button(page, 'Cài đặt').filter({ visible: true }).click();
-  await button(page, 'English preview').click();
+  await button(page, 'English').click();
   const list = await openRecurring(page, en);
   await checkSeedRule(page, list, en);
   expect(writes).toEqual([]);

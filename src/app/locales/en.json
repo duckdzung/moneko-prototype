@@ -27,9 +27,14 @@
   "nextLocaleLabel": "Tiếng Việt",
   "discardDraft": "Discard unsaved changes?",
   "noActiveAccounts": "Add or restore an account before creating a transaction.",
+  "transferNeedsAccounts": "Transfers need at least two active accounts.",
   "dismissNotice": "Dismiss notification",
   "recurringError": "Couldn’t process a recurring occurrence",
   "retry": "Try again",
+  "sessionNotice": {
+    "transport": "Couldn’t complete the API request.",
+    "recurringSync": "Couldn’t sync recurring transactions."
+  },
   "recovery": {
     "blocked": "The outcome of the last action is unknown. Reconcile your data before continuing.",
     "reviewed": "Data loaded for reconciliation. Review your transactions before re-enabling changes; the outcome of the previous write may still be unknown.",

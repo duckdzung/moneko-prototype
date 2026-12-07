@@ -8,7 +8,8 @@ import type { CommandResult, LedgerCommand, LedgerSnapshot } from './contracts.j
 type Transport = Pick<ReturnType<typeof createApiClient>,'read'|'execute'>;
 type SessionFailure={ok:false;error:{code:'BUSY'|'TRANSPORT'|'RECONCILIATION_REQUIRED';message:string}};
 export type SessionCommandResult=CommandResult|SessionFailure;
-export type LedgerSessionState={snapshot:LedgerSnapshot;busy:boolean;writeBlocked:boolean;reconciled:boolean;notice:string};
+type SessionNotice = {kind:'blocked'|'reviewed'|'failed'} | {kind:'transport'|'recurringSync';diagnostic:string};
+export type LedgerSessionState={snapshot:LedgerSnapshot;busy:boolean;writeBlocked:boolean;reconciled:boolean;notice:SessionNotice|null};
 const blockedMessage='Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.';
 const busyFailure:SessionFailure={ok:false,error:{code:'BUSY',message:'Đang xử lý thao tác khác. Vui lòng thử lại sau.'}};
 const blockedFailure:SessionFailure={ok:false,error:{code:'RECONCILIATION_REQUIRED',message:blockedMessage}};
@@ -16,7 +17,7 @@ const transportFailure=(message:string):SessionFailure=>({ok:false,error:{code:'
 const refreshAfter=(c:LedgerCommand)=>c.type==='account.save'||c.type==='account.action'||c.type==='category.change';
 
 export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,options:{refreshRecurring?:boolean}={}){
-  const store=createStore<LedgerSessionState>()(()=>({snapshot:initial,busy:false,writeBlocked:false,reconciled:false,notice:''}));
+  const store=createStore<LedgerSessionState>()(()=>({snapshot:initial,busy:false,writeBlocked:false,reconciled:false,notice:null}));
   const update=(patch:Partial<LedgerSessionState>)=>store.setState(patch);
   const readStore:Pick<StoreApi<LedgerSessionState>,'getState'|'getInitialState'|'subscribe'>={
     getState:store.getState,getInitialState:store.getInitialState,subscribe:store.subscribe
@@ -35,17 +36,17 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
     // Unknown transport exceptions after dispatch are conservatively ambiguous.
     const ambiguous=!(error instanceof ApiClientError)||error.ambiguousWrite;
     if(ambiguous){
-      update({writeBlocked:true,reconciled:false,notice:blockedMessage});
+      update({writeBlocked:true,reconciled:false,notice:{kind:'blocked'}});
       return blockedFailure;
     }
     const message=error instanceof ApiClientError?error.message:'Không thể kết nối API.';
-    update({notice:message});
+    update({notice:{kind:'transport',diagnostic:message}});
     return transportFailure(message);
   };
   async function execute(command:LedgerCommand):Promise<SessionCommandResult>{
     if(store.getState().writeBlocked)return blockedFailure;
     if(store.getState().busy)return busyFailure;
-    update({busy:true,notice:''});
+    update({busy:true,notice:null});
     try{
       const result=await api.execute(command);
       if(!result.ok)return result;
@@ -56,7 +57,7 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
         try{
           const synced=await api.execute({type:'recurring.sync'});
           if(synced.ok)accept(synced.data);
-          else update({notice:synced.error.message});
+          else update({notice:{kind:'recurringSync',diagnostic:synced.error.message}});
         }catch(error){onFailure(error);}
       }
       return result;
@@ -68,10 +69,10 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
     update({busy:true,reconciled:false});
     try{
       accept(await api.read());
-      update({reconciled:true,notice:'Đã tải dữ liệu để đối chiếu. Kiểm tra giao dịch trước khi mở lại thao tác; kết quả ghi trước đó vẫn có thể chưa xác định.'});
+      update({reconciled:true,notice:{kind:'reviewed'}});
       return true;
     }catch{
-      update({notice:'Chưa thể đối chiếu dữ liệu. Các thao tác ghi vẫn bị khóa.'});
+      update({notice:{kind:'failed'}});
       return false;
     }finally{update({busy:false});}
   }
@@ -79,7 +80,7 @@ export function createHttpLedgerSession(api:Transport,initial:LedgerSnapshot,opt
     // Only call on explicit user acknowledgment after a successful read.
     // Never automatically replay the previous command, even when absent in the snapshot.
     if(store.getState().busy||!store.getState().writeBlocked||!store.getState().reconciled)return false;
-    update({writeBlocked:false,reconciled:false,notice:''});
+    update({writeBlocked:false,reconciled:false,notice:null});
     return true;
   }
   return {
