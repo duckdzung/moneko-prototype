@@ -1,0 +1,146 @@
+{
+  "saveMessages": {
+    "transaction-saved": "Sample transaction saved",
+    "transaction-updated": "Sample transaction updated"
+  },
+  "form": {
+    "titles": {
+      "create": "Add transaction",
+      "edit": "Edit transaction",
+      "duplicate": "Duplicate transaction"
+    },
+    "close": "Close",
+    "type": "Transaction type",
+    "types": {
+      "expense": "Expense",
+      "income": "Income",
+      "transfer": "Transfer"
+    },
+    "transferNeedsAccounts": "Transfers need at least two active accounts.",
+    "amount": "Amount",
+    "amountError": "Enter a whole amount greater than 0.",
+    "account": "Account",
+    "source": "From account",
+    "target": "To account",
+    "accountPlaceholder": "Choose an account",
+    "noSuitableAccount": "No eligible accounts",
+    "fee": "Transfer fee (optional)",
+    "feeCategory": "Fee category",
+    "totalDebit": "Total debited from source: {amount}",
+    "category": {
+      "label": "Category",
+      "placeholder": "Choose a category",
+      "search": "Search categories",
+      "searchPlaceholder": "Search categories…",
+      "clearSearch": "Clear search",
+      "noResults": "No categories found.",
+      "noActive": "There are no active categories yet.",
+      "archived": "Archived",
+      "expense": "Expense",
+      "income": "Income",
+      "expand": "Expand {name}",
+      "collapse": "Collapse {name}"
+    },
+    "recent": "Recently used",
+    "negativeBalance": "Current balance: {amount}. You can still save this transaction, but it may leave the account with a negative balance.",
+    "date": "Transaction date",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "note": "Note (optional)",
+    "saving": "Saving…",
+    "save": "Save transaction",
+    "discard": "Discard unsaved changes?"
+  },
+  "history": {
+    "history": "History",
+    "recurring": "Recurring",
+    "all": "All",
+    "adjustment": "Adjustment",
+    "spending": "Spending",
+    "month": "{month}",
+    "monthYear": "{month} {year}",
+    "chooseMonth": "Choose month and year",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "currentMonth": "Current month",
+    "search": "Search notes",
+    "searchPlaceholder": "Search notes…",
+    "filter": "Filters",
+    "activeFilters": {
+      "one": "Filters, {count} condition",
+      "other": "Filters, {count} conditions"
+    },
+    "filterDialog": "Transaction filters",
+    "closeFilter": "Close filters",
+    "period": "Date range",
+    "viewedMonth": "Selected month",
+    "customRange": "Custom date range",
+    "from": "From date",
+    "to": "To date",
+    "invalidRange": "Choose a valid date range.",
+    "allAccounts": "All accounts",
+    "categoryTypes": "Expense or income",
+    "allCategories": "All categories",
+    "parentCategoryHint": "Selecting a parent category includes its subcategories.",
+    "reset": "Reset",
+    "apply": "Apply",
+    "rangeChip": "Custom range",
+    "clearFilters": "Clear filters",
+    "count": {
+      "one": "{count} transaction",
+      "other": "{count} transactions"
+    },
+    "list": "Transaction list",
+    "noResults": "No matching transactions",
+    "noResultsHint": "Try changing your search or filters.",
+    "empty": "No transactions in this period",
+    "emptyHint": "Add a transaction or choose a different date range.",
+    "clearFiltersAndSearch": "Clear filters and search",
+    "detail": {
+      "title": "Transaction details",
+      "close": "Close details",
+      "fee": "Transfer fee",
+      "note": "Note",
+      "readOnly": "This transaction is read-only. Restore all related accounts before editing or deleting it.",
+      "duplicateHint": "Choose active accounts for the copy.",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "delete": "Delete transaction",
+      "confirmTitle": "Delete this transaction?",
+      "confirmAdjustment": "This adjustment will be reversed in your balance. Income, spending, and budgets will not change. Deletion cannot be undone.",
+      "confirmTransaction": "Balances and totals for income and spending will be recalculated. This cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Confirm deletion",
+      "deleted": "Sample transaction deleted",
+      "adjustmentDeleted": "Balance adjustment deleted"
+    }
+  },
+  "errors": {
+    "reconciliationRequired": "The result is unknown. Reconcile the data before continuing.",
+    "busy": "Another action is in progress. Try again once it finishes.",
+    "delete": {
+      "notFound": "This transaction no longer exists.",
+      "restoreAccount": "Restore the account before deleting this transaction.",
+      "fallback": "Could not delete this transaction."
+    },
+    "save": {
+      "notFound": "The original transaction no longer exists. Close the form and check your transactions.",
+      "conflict": "The transaction ID is already in use or reserved.",
+      "fallback": "Could not save the transaction. Check the details and try again."
+    },
+    "known": {
+      "originalNotEditable": "The original transaction cannot be edited.",
+      "invalidType": "Choose a valid transaction type.",
+      "invalidDate": "Choose a valid transaction date.",
+      "invalidAccount": "Choose an active account.",
+      "invalidTarget": "Choose an active destination account that differs from the source.",
+      "invalidFee": "Enter a valid transfer fee.",
+      "invalidFeeCategory": "Choose an active fee category.",
+      "invalidCategory": "Choose a category that matches the transaction type.",
+      "invalidDraft": "Check the transaction details and try again.",
+      "unsafeAmount": "This exceeds the prototype's safe limit for whole VND amounts. Reduce the amount."
+    }
+  }
+}

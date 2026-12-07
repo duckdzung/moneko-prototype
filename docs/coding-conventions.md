@@ -14,3 +14,5 @@
 - DUC-22 adopted stack: use Axios only behind typed API services; Zod strict validation at HTTP boundaries without coercion; scoped Zustand session for confirmed ledger state, local form state and domain rules remain independent.
 
 - Do not introduce generic export-theme palette variables. Product CSS uses `--mk-*` semantic roles; the named document reset compatibility colors are not product palette roles. Keep filenames unique on case-insensitive platforms.
+
+- Keep UI translations in paired `locales/vi.json` and `locales/en.json` files next to their owning feature or shared component. Use stable message keys and named `{placeholders}` in full sentences. Keep plural selection, formatting, and mapping from stable error codes in TypeScript. `yarn test` checks key and placeholder parity; do not translate user-entered content or change ledger values.

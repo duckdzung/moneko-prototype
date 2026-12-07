@@ -1,0 +1,94 @@
+{
+  "copy": {
+    "title": "Ngân sách",
+    "pageHint": "Theo dõi giới hạn chi tiêu theo kỳ.",
+    "add": "Thêm ngân sách",
+    "empty": "Chưa có ngân sách trong kỳ",
+    "emptyHint": "Tạo ngân sách để theo dõi chi tiêu theo mục tiêu của bạn.",
+    "otherPeriods": "Kỳ khác",
+    "details": "Chi tiết",
+    "detailTitle": "Chi tiết ngân sách",
+    "detailName": "Chi tiết ngân sách: {name}",
+    "close": "Đóng",
+    "cardState": {
+      "upcoming": "Sắp tới",
+      "ended": "Đã kết thúc",
+      "stopped": "Đã dừng lặp",
+      "repeating": "Lặp lại",
+      "once": "Một kỳ"
+    },
+    "repeatState": {
+      "stopped": "Đã dừng lặp lại",
+      "repeating": "Lặp lại mỗi kỳ",
+      "once": "Không lặp lại"
+    },
+    "edit": "Chỉnh sửa ngân sách",
+    "stop": "Dừng lặp lại",
+    "stopConfirm": "Dừng lặp lại ngân sách? Kỳ hiện tại và lịch sử vẫn được giữ.",
+    "delete": "Xóa ngân sách",
+    "deleteConfirm": "Xóa ngân sách và toàn bộ lịch sử các kỳ? Giao dịch và số dư không thay đổi. Không thể hoàn tác.",
+    "history": "Lịch sử các kỳ",
+    "relatedTransactions": "Giao dịch liên quan",
+    "noSpending": "Chưa có chi tiêu trong kỳ này.",
+    "discard": "Bỏ thay đổi chưa lưu?",
+    "invalidDraft": "Kiểm tra tên, hạn mức nguyên VND, phạm vi và ngày của ngân sách.",
+    "archived": "Đã lưu trữ",
+    "missingScopeItem": "Không còn tồn tại: {id}",
+    "name": "Tên ngân sách",
+    "limit": "Hạn mức (VND)",
+    "editPeriodHint": "Kỳ hiện tại hoặc sắp tới: {start} – {end}. Không thay đổi kỳ đã kết thúc. Nếu kỳ mới chồng lấn lịch sử, hãy tạo ngân sách mới.",
+    "cycle": "Chu kỳ",
+    "cycles": {
+      "week": "Tuần",
+      "month": "Tháng",
+      "year": "Năm",
+      "custom": "Tùy chỉnh"
+    },
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "repeatEachPeriod": "Lặp lại mỗi kỳ",
+    "repeatHint": {
+      "custom": "Kỳ tùy chỉnh không lặp lại.",
+      "repeating": "Ngân sách tiếp tục lặp lại theo chu kỳ mới.",
+      "once": "Ngân sách không tự bật lặp lại."
+    },
+    "accounts": {
+      "label": "Tài khoản",
+      "all": "Tất cả tài khoản",
+      "selected": "Chọn tài khoản"
+    },
+    "categories": {
+      "label": "Danh mục",
+      "all": "Tất cả danh mục",
+      "selected": "Chọn danh mục"
+    },
+    "scopeHint": "Danh mục cha bao gồm danh mục con. Chỉ tính chi tiêu và phí chuyển tiền; vượt hạn mức không chặn giao dịch.",
+    "save": "Lưu ngân sách"
+  },
+  "errors": {
+    "known": {
+      "invalidDetails": "Tên, hạn mức hoặc phạm vi ngân sách không hợp lệ.",
+      "invalidId": "Mã ngân sách không hợp lệ.",
+      "customDates": "Ngày tùy chỉnh không áp dụng cho chu kỳ lịch.",
+      "invalidBusinessDay": "Ngày nghiệp vụ không hợp lệ.",
+      "missingPeriods": "Ngân sách không có kỳ.",
+      "tooManyPeriods": "Quá nhiều kỳ ngân sách cần xử lý.",
+      "periodEnded": "Không thể chỉnh sửa kỳ ngân sách đã kết thúc.",
+      "overlappingPeriod": "Kỳ mới chồng lấn hoặc đứng trước kỳ đã kết thúc. Hãy tạo ngân sách mới.",
+      "missingAccount": "Tài khoản ngân sách không còn tồn tại.",
+      "invalidCategory": "Chọn danh mục chi tiêu đang hoạt động."
+    },
+    "action": {
+      "create": "Chưa thể thêm ngân sách. Kiểm tra thông tin và thử lại.",
+      "edit": "Chưa thể lưu ngân sách. Kiểm tra thông tin và thử lại.",
+      "stop": "Chưa thể dừng lặp lại ngân sách. Hãy thử lại.",
+      "delete": "Chưa thể xóa ngân sách. Hãy thử lại."
+    },
+    "code": {
+      "reconciliationRequired": "Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.",
+      "busy": "Đang xử lý thao tác khác. Hãy thử lại khi thao tác đó hoàn tất.",
+      "notFound": "Ngân sách này không còn tồn tại.",
+      "conflict": "Mã ngân sách này đã được sử dụng."
+    }
+  }
+}

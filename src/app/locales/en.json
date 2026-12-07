@@ -1,0 +1,41 @@
+{
+  "title": {
+    "overview": "Overview",
+    "transactions": "Transactions",
+    "accounts": "Accounts",
+    "insights": "Insights",
+    "settings": "Settings",
+    "categories": "Categories",
+    "notFound": "Page not found"
+  },
+  "description": {
+    "transactions": "Track and find your income and expenses.",
+    "accounts": "Manage your money and balances by account.",
+    "settings": "Manage your preferences.",
+    "categories": "Customize your income and expense categories.",
+    "insights": "Track your budgets and spending.",
+    "notFound": "This address is not valid."
+  },
+  "overviewDescription": "{month} {year} · A little each day makes money easier to manage.",
+  "addTransaction": "Add transaction",
+  "footer": "moneko · Sample data",
+  "notFound": {
+    "title": "This page doesn’t exist",
+    "description": "Check the address or return to the overview.",
+    "back": "Back to overview"
+  },
+  "nextLocaleLabel": "Tiếng Việt",
+  "discardDraft": "Discard unsaved changes?",
+  "noActiveAccounts": "Add or restore an account before creating a transaction.",
+  "dismissNotice": "Dismiss notification",
+  "recurringError": "Couldn’t process a recurring occurrence",
+  "retry": "Try again",
+  "recovery": {
+    "blocked": "The outcome of the last action is unknown. Reconcile your data before continuing.",
+    "reviewed": "Data loaded for reconciliation. Review your transactions before re-enabling changes; the outcome of the previous write may still be unknown.",
+    "failed": "Couldn’t reconcile your data. Changes are still blocked.",
+    "reconcile": "Reconcile data",
+    "resume": "I’ve reviewed the data. Re-enable changes",
+    "confirmResume": "You’ve reviewed the data. The previous action may already have been saved. Don’t retry it unless you’re sure."
+  }
+}

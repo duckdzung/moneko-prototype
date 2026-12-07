@@ -1,0 +1,19 @@
+{
+  "totalBalance": "Total balance",
+  "balanceSummary": {
+    "one": "{count} account · Current balance",
+    "other": "{count} accounts · Current balance"
+  },
+  "income": "Income",
+  "spending": "Spending",
+  "thisMonth": "This month",
+  "budgets": "Budgets",
+  "budgetPeriod": "Budgets for the current period",
+  "noBudgets": "No budgets for this period.",
+  "createBudget": "Create budget",
+  "recentTransactions": "Recent transactions",
+  "recentHint": "5 latest transactions",
+  "viewAll": "View all",
+  "viewAllBudgets": "View all budgets",
+  "viewAllTransactions": "View all transactions"
+}
