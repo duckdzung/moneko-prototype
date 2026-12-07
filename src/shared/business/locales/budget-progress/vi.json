@@ -1,0 +1,10 @@
+{
+  "status": {
+    "within": "Trong hạn mức",
+    "near": "Sắp đạt hạn mức",
+    "reached": "Đạt hạn mức",
+    "exceeded": "Vượt hạn mức"
+  },
+  "exceeded": "Vượt {amount}",
+  "remaining": "Còn {amount}"
+}

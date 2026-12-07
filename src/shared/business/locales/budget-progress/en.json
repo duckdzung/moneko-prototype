@@ -1,0 +1,10 @@
+{
+  "status": {
+    "within": "Within limit",
+    "near": "Near limit",
+    "reached": "Limit reached",
+    "exceeded": "Over limit"
+  },
+  "exceeded": "{amount} over",
+  "remaining": "{amount} remaining"
+}

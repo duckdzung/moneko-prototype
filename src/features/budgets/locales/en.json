@@ -1,0 +1,94 @@
+{
+  "copy": {
+    "title": "Budgets",
+    "pageHint": "Track spending limits for each budget period.",
+    "add": "Add budget",
+    "empty": "No budgets for this period",
+    "emptyHint": "Create a budget to track spending against your goals.",
+    "otherPeriods": "Other periods",
+    "details": "Details",
+    "detailTitle": "Budget details",
+    "detailName": "Budget details: {name}",
+    "close": "Close",
+    "cardState": {
+      "upcoming": "Upcoming",
+      "ended": "Ended",
+      "stopped": "Repeating stopped",
+      "repeating": "Repeats",
+      "once": "One period"
+    },
+    "repeatState": {
+      "stopped": "Repeating stopped",
+      "repeating": "Repeats each period",
+      "once": "Does not repeat"
+    },
+    "edit": "Edit budget",
+    "stop": "Stop repeating",
+    "stopConfirm": "Stop this budget from repeating? The current period and its history will be kept.",
+    "delete": "Delete budget",
+    "deleteConfirm": "Delete this budget and its entire period history? Transactions and balances will not change. This cannot be undone.",
+    "history": "Period history",
+    "relatedTransactions": "Related transactions",
+    "noSpending": "No spending in this period.",
+    "discard": "Discard unsaved changes?",
+    "invalidDraft": "Check the budget name, limit in whole VND, scope, and dates.",
+    "archived": "Archived",
+    "missingScopeItem": "No longer available: {id}",
+    "name": "Budget name",
+    "limit": "Limit (VND)",
+    "editPeriodHint": "Current or upcoming period: {start} – {end}. Ended periods stay unchanged. If the new period overlaps a previous period, create a new budget instead.",
+    "cycle": "Cycle",
+    "cycles": {
+      "week": "Week",
+      "month": "Month",
+      "year": "Year",
+      "custom": "Custom"
+    },
+    "from": "Start date",
+    "to": "End date",
+    "repeatEachPeriod": "Repeat each period",
+    "repeatHint": {
+      "custom": "Custom periods do not repeat.",
+      "repeating": "This budget will keep repeating on the new cycle.",
+      "once": "Changing the cycle will not make this budget repeat."
+    },
+    "accounts": {
+      "label": "Accounts",
+      "all": "All accounts",
+      "selected": "Choose accounts"
+    },
+    "categories": {
+      "label": "Categories",
+      "all": "All categories",
+      "selected": "Choose categories"
+    },
+    "scopeHint": "Parent categories include their subcategories. Only expenses and transfer fees count. Going over the limit does not block transactions.",
+    "save": "Save budget"
+  },
+  "errors": {
+    "known": {
+      "invalidDetails": "Check the budget name, limit, and scope.",
+      "invalidId": "The budget ID is invalid.",
+      "customDates": "Custom dates only apply to custom periods.",
+      "invalidBusinessDay": "The budget date could not be determined.",
+      "missingPeriods": "This budget has no periods.",
+      "tooManyPeriods": "There are too many budget periods to process.",
+      "periodEnded": "This budget period has ended and cannot be edited.",
+      "overlappingPeriod": "The new period overlaps or comes before an ended period. Create a new budget instead.",
+      "missingAccount": "A selected account no longer exists. Check the accounts in this budget.",
+      "invalidCategory": "Choose an active expense category."
+    },
+    "action": {
+      "create": "Could not add the budget. Check the details and try again.",
+      "edit": "Could not save the budget. Check the details and try again.",
+      "stop": "Could not stop this budget from repeating. Try again.",
+      "delete": "Could not delete the budget. Try again."
+    },
+    "code": {
+      "reconciliationRequired": "The result is unknown. Reconcile your data before continuing.",
+      "busy": "Another action is in progress. Try again once it finishes.",
+      "notFound": "This budget no longer exists.",
+      "conflict": "This budget ID is already in use."
+    }
+  }
+}

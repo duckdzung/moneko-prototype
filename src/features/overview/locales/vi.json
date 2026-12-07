@@ -1,0 +1,19 @@
+{
+  "totalBalance": "Tổng số dư",
+  "balanceSummary": {
+    "one": "{count} tài khoản · Số dư hiện tại",
+    "other": "{count} tài khoản · Số dư hiện tại"
+  },
+  "income": "Thu nhập",
+  "spending": "Chi tiêu",
+  "thisMonth": "Tháng này",
+  "budgets": "Ngân sách",
+  "budgetPeriod": "Ngân sách trong kỳ hiện tại",
+  "noBudgets": "Chưa có ngân sách trong kỳ.",
+  "createBudget": "Tạo ngân sách",
+  "recentTransactions": "Giao dịch gần đây",
+  "recentHint": "5 giao dịch mới nhất",
+  "viewAll": "Xem tất cả",
+  "viewAllBudgets": "Xem tất cả ngân sách",
+  "viewAllTransactions": "Xem tất cả giao dịch"
+}

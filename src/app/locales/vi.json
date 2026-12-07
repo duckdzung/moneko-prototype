@@ -1,0 +1,41 @@
+{
+  "title": {
+    "overview": "Tổng quan",
+    "transactions": "Giao dịch",
+    "accounts": "Tài khoản",
+    "insights": "Phân tích",
+    "settings": "Cài đặt",
+    "categories": "Danh mục",
+    "notFound": "Không tìm thấy trang"
+  },
+  "description": {
+    "transactions": "Theo dõi và tra cứu các khoản thu chi của bạn.",
+    "accounts": "Quản lý tiền và số dư theo từng tài khoản.",
+    "settings": "Quản lý tùy chọn của bạn.",
+    "categories": "Tùy chỉnh danh mục thu nhập và chi tiêu.",
+    "insights": "Theo dõi ngân sách và chi tiêu của bạn.",
+    "notFound": "Đường dẫn không hợp lệ."
+  },
+  "overviewDescription": "Tháng {month}, {year} · Một chút mỗi ngày, tài chính nhẹ nhàng hơn.",
+  "addTransaction": "Thêm giao dịch",
+  "footer": "moneko · Dữ liệu minh họa",
+  "notFound": {
+    "title": "Trang không tồn tại",
+    "description": "Kiểm tra đường dẫn hoặc quay về tổng quan.",
+    "back": "Về tổng quan"
+  },
+  "nextLocaleLabel": "English preview",
+  "discardDraft": "Bỏ thay đổi chưa lưu?",
+  "noActiveAccounts": "Thêm hoặc khôi phục tài khoản trước khi tạo giao dịch.",
+  "dismissNotice": "Đóng thông báo",
+  "recurringError": "Chưa xử lý được kỳ định kỳ",
+  "retry": "Thử lại",
+  "recovery": {
+    "blocked": "Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.",
+    "reviewed": "Đã tải dữ liệu để đối chiếu. Kiểm tra giao dịch trước khi mở lại thao tác; kết quả ghi trước đó vẫn có thể chưa xác định.",
+    "failed": "Chưa thể đối chiếu dữ liệu. Các thao tác ghi vẫn bị khóa.",
+    "reconcile": "Đối chiếu dữ liệu",
+    "resume": "Đã kiểm tra, mở lại thao tác ghi",
+    "confirmResume": "Đã kiểm tra dữ liệu. Thao tác trước có thể đã được ghi; không gửi lại nếu chưa chắc chắn."
+  }
+}
