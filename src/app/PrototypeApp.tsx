@@ -34,6 +34,8 @@ import { TransactionDetail } from '@/features/transactions/TransactionDetail';
 import { AccountsList } from '@/features/accounts/AccountsList';
 import { AccountDetail } from '@/features/accounts/AccountDetail';
 import { ruleName } from '@/features/recurring/rule-presentation';
+import { occurrenceErrorNotice } from '@/features/recurring/recurring-copy';
+import type { RecurringError } from '@/features/recurring/recurring-copy';
 
 import { useTransactionController, newTransactionId } from '@/features/transactions/useTransactionController';
 import { TransactionForm } from '@/features/transactions/TransactionForm';
@@ -179,11 +181,11 @@ export const PrototypeApp = () => {
     window.addEventListener('focus',sync);document.addEventListener('visibilitychange',foreground);
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',foreground);};
   },[syncRecurring,mock]);
-  const ruleAction=async (action:RecurringAction)=>{
+  const ruleAction=async (action:RecurringAction):Promise<RecurringError | null>=>{
     const command={type:'rule.action' as const,action:ruleCommand(action)};
-    if(!ledgerCommandSchema.safeParse(command).success)return 'Dữ liệu yêu cầu không hợp lệ.';
+    if(!ledgerCommandSchema.safeParse(command).success)return {key:'invalidDraft'};
     const result=await execute(command);
-    return result.ok?'':result.error.message;
+    return result.ok?null:result.error;
   };
   useEffect(() => {
     if (!success) return;
@@ -209,7 +211,7 @@ export const PrototypeApp = () => {
   };
 
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}>
-    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={view === 'overview' || pathname === routes.insights || pathname === routes.transactions ? locale : undefined} overlays={<>
+    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={view === 'overview' || pathname === routes.insights || view === 'transactions' ? locale : undefined} overlays={<>
       {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang="vi">
         {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}
         {accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}
@@ -229,7 +231,7 @@ export const PrototypeApp = () => {
         </>}
       </div></div>}
       {recurringErrors.length > 0 && <div className="mk-message mk-recurring-error" lang={locale} role="alert">
-        <div><b>{copy.recurringError}</b>{recurringErrors.map(e => <small key={e.id} lang="vi">{ruleName(rules.find(r => r.id === e.id)!, allHistoryCats)}: {e.message}</small>)}</div>
+        <div><b>{copy.recurringError}</b>{recurringErrors.map(e => <small key={e.id}>{occurrenceErrorNotice(locale, ruleName(rules.find(r => r.id === e.id), allHistoryCats, locale), e.message)}</small>)}</div>
         <button type="button" disabled={busy || writeBlocked || !mock} onClick={() => void syncRecurring()}>{copy.retry}</button>
       </div>}
       {statusText && !accountDetailVisible && <div role="status" lang={locale} className={'mk-message ' + (success ? 'mk-neko-success' : '')}>

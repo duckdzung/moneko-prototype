@@ -17,6 +17,7 @@ import type { HistoryRow } from '@/shared/business/prototype-view-types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { NekoMascot } from '@/shared/brand/Brand';
 import { Recurring } from '@/features/recurring/Recurring';
+import type { RecurringError } from '@/features/recurring/recurring-copy';
 
 const emptyFilter = (): HistoryFilter => ({
   type: 'all',
@@ -45,7 +46,7 @@ export function History({
   onAdd: () => void;
   onSelect: (r: HistoryRow) => void;
   rules: Rule[];
-  onRuleAction:(action:RecurringAction)=>Promise<string>;
+  onRuleAction:(action:RecurringAction)=>Promise<RecurringError | null>;
 }) {
   const locale = useLocale();
   const copy = historyCopy[locale];
@@ -145,7 +146,7 @@ export function History({
     if (isoDate(day) === localDate(-1)) return `${formCopy.yesterday}, ${date}`;
     return date;
   };
-  return <div className="mk-history" lang={tab === 'recurring' ? 'vi' : locale}><div className="mk-history-tabs" lang={locale}><button className={tab === 'history' ? 'active' : ''} onClick={() => onTabChange('history')}>{copy.history}</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => onTabChange('recurring')}>{copy.recurring}</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
+  return <div className="mk-history" lang={locale}><div className="mk-history-tabs"><button className={tab === 'history' ? 'active' : ''} onClick={() => onTabChange('history')}>{copy.history}</button><button className={tab === 'recurring' ? 'active' : ''} onClick={() => onTabChange('recurring')}>{copy.recurring}</button></div>{tab === 'recurring' ? <Recurring rules={rules} rows={rows} onAction={onRuleAction} onSelect={onSelect} feePreference={feePreference} onFeePreference={onFeePreference} /> : <>
  <section className="mk-card mk-history-period"><div className="mk-period-bar mk-period-compact"><button type="button" aria-label={copy.previousMonth} disabled={custom} onClick={() => shift(-1)}><ChevronRight size={20} style={{
               transform: 'rotate(180deg)'
             }} /></button><div className="mk-month-root" ref={monthRoot}><button ref={monthButton} className="mk-month-button" aria-label={`${copy.chooseMonth}: ${periodLabel}`} aria-expanded={monthOpen} onClick={() => {
