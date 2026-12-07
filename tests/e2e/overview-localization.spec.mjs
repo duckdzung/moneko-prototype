@@ -126,7 +126,7 @@ test('DUC-30: Overview localizes without changing ledger values, data, or naviga
   // Stay in the same provider and mock ledger session when changing locale.
   await page.getByRole('button', exact('Cài đặt')).filter({ visible: true }).click();
   await expect(page).toHaveURL(url => url.pathname === '/settings');
-  await page.getByRole('button', exact('English preview')).click();
+  await page.getByRole('button', exact('English')).click();
   await nav(page, en.overview).click();
   await checkOverview(page, en);
   await visitFromOverview(page, en, tile(main, en.balance), '/accounts', 'Accounts');

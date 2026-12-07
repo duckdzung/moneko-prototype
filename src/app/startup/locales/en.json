@@ -1,0 +1,6 @@
+{
+  "loading": "Loading data…",
+  "failureTitle": "Could not connect to your data",
+  "failureDescription": "Check the API configuration or your network connection. The app will not switch to sample data automatically.",
+  "retry": "Try again"
+}

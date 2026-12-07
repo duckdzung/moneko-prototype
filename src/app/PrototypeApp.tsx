@@ -4,12 +4,14 @@ import { normalizePath, recurringPath, reportsPath, routes, viewForPath } from '
 import type { RouteId, Screens } from './routes';
 import { shellCopy } from './shell-copy';
 import { Button } from '@/shared/ui/Controls';
-import { useLocale, useLocalePreview } from '@/shared/i18n/locale';
+import { useLocale, useSetLocale } from '@/shared/i18n/locale';
 import type { Locale } from '@/shared/i18n/locale';
 import { X, Info } from 'lucide-react';
 import { SettingsEntry, CategoryManagement } from '@/components/categories/CategoryManagement';
 import { AccountForm, AdjustmentForm, AccountActionDialog } from '@/components/accounts/AccountForms';
 import type { PrototypeAccount, AccountInput } from '@/components/accounts/AccountForms';
+import { accountNoticeMessage } from '@/components/accounts/account-copy';
+import type { AccountNotice, AccountSaveError } from '@/components/accounts/account-copy';
 import { getAccountDirectory, summarizeRows, hasAccountTransactions, isActiveAccount as accountIsActive, rowAccountsActive as transactionAccountsActive, accountActionReason } from '@/components/accounts/account-utils';
 import type { AccountAction } from '@/components/accounts/account-utils';
 import { categoryReferences } from '@/components/categories/category-utils';
@@ -42,13 +44,11 @@ import { TransactionForm } from '@/features/transactions/TransactionForm';
 import { transactionDeleteMessage, transactionSaveMessages } from '@/features/transactions/transaction-copy';
 import type { TransactionDeleteFeedback, TransactionSaveOutcome } from '@/features/transactions/transaction-copy';
 type AdjustmentDraft = { accountId: string; original?: HistoryRow };
-type AppMessage = { kind: 'legacy'; text: string } | { kind: 'no-active-accounts' } | { kind: 'transaction-save'; outcome: TransactionSaveOutcome } | TransactionDeleteFeedback;
-
-const recoveryNoticeKeys = ['blocked', 'reviewed', 'failed'] as const;
+type AppMessage = { kind: 'no-active-accounts' | 'transfer-needs-accounts' } | { kind: 'transaction-save'; outcome: TransactionSaveOutcome } | TransactionDeleteFeedback | AccountNotice;
 
 export const PrototypeApp = () => {
   const locale = useLocale();
-  const setPreviewLocale = useLocalePreview();
+  const setLocale = useSetLocale();
   const copy = shellCopy[locale];
   const location = useLocation();
   const navigate = useNavigate();
@@ -59,32 +59,29 @@ export const PrototypeApp = () => {
   const {categories,businessDay,recurringErrors,balances}=snapshot;
   const categoryDirectory = getCategoryDirectory(categories);
   const { allHistoryCats } = categoryDirectory;
-  const { accountOptions, accountLabel } = getAccountDirectory(accounts);
+  const { accountOptions } = getAccountDirectory(accounts);
   const totalBalance = Object.values(balances).reduce((sum, value) => sum + value, 0);
   const categoryRefs = categoryReferences(rows, rules, budgetCategoryReferences(snapshot.budgets,businessDay));
   const budgetViews=useMemo(()=>snapshot.budgets.map(series=>({series,periods:projectBudgetSeries(series,snapshot.businessDay,snapshot.transactions,snapshot.categories)})),[snapshot]);
   const overviewBudgets=budgetViews.flatMap(b=>b.periods.filter(p=>p.phase==='current')).sort((a,b)=>b.percent-a.percent).slice(0,3);
   const changeCategory = async (change: CategoryChange) => {
     const result=await execute({type:'category.change',change});
-    return result.ok?'':result.error.message;
+    return result.ok ? null : result.error;
   };
   const currentMonth = businessDay.slice(0, 7);
   const monthlySummary = summarizeRows(rows.filter(r => isoDate(r.date).startsWith(currentMonth)));
   const [currentYear, currentMonthNumber] = currentMonth.split('-');
   const [message, setAppMessage] = useState<AppMessage | null>(null);
-  const setMessage = useCallback((text: string) => {
-    setAppMessage(previous => !text ? null : previous?.kind === 'legacy' && previous.text === text
-      ? previous
-      : { kind: 'legacy', text });
-  }, []);
   const onTransactionSaved = useCallback((outcome: TransactionSaveOutcome) => {
     setAppMessage({ kind: 'transaction-save', outcome });
   }, []);
   const success = message?.kind === 'transaction-save' || message?.kind === 'transaction-deleted'
-    || (message?.kind === 'legacy' && message.text.startsWith('Đã '));
+    || message?.kind === 'account-success';
   const statusText = message?.kind === 'transaction-save' ? transactionSaveMessages[locale][message.outcome]
     : message?.kind === 'transaction-deleted' || message?.kind === 'transaction-delete-error' ? transactionDeleteMessage(locale, message)
-    : message?.kind === 'no-active-accounts' ? copy.noActiveAccounts : message?.text;
+    : message?.kind === 'account-success' || message?.kind === 'account-action-error' ? accountNoticeMessage(locale, message)
+    : message?.kind === 'no-active-accounts' ? copy.noActiveAccounts
+    : message?.kind === 'transfer-needs-accounts' ? copy.transferNeedsAccounts : undefined;
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const selectedAccount = accounts.find(a => a.value === selectedAccountId);
   const [accountForm, setAccountForm] = useState<'create' | 'edit' | null>(null);
@@ -102,7 +99,8 @@ export const PrototypeApp = () => {
     void navigate(path, { state: notice ? { notice } : null });
   };
   const {form,dialog,detail,setDetail,detailClose,confirmDelete,setConfirmDelete,selectTransaction,open,openAccountTransfer,populate,removeDetail,reset:resetTransaction,feePreference,setFeePreference}=useTransactionController({
-    accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen:!!adjustment,setMessage,
+    accounts,accountOptions,categories,balances,categoryDirectory,execute,isBusy,adjustmentOpen:!!adjustment,
+    onTransferNeedsAccounts:()=>setAppMessage({ kind: 'transfer-needs-accounts' }),
     onNoActiveAccounts:()=>show('accounts','no-active-accounts'),
     onSaved:onTransactionSaved,
     onDeleteFeedback:setAppMessage,
@@ -112,51 +110,54 @@ export const PrototypeApp = () => {
     if (isBusy() || !accountAction || !selectedAccount || actionReason(accountAction, selectedAccount)) return;
     const id = selectedAccount.value;
     const result=await execute({type:'account.action',id,action:accountAction});
-    if(!result.ok){setMessage(result.error.message);return;}
+    if (!result.ok) {
+      setAppMessage({ kind: 'account-action-error', error: result.error });
+      return;
+    }
     if (accountAction === 'delete') {
       setSelectedAccountId(null);
-      setMessage('Đã xóa tài khoản mẫu');
+      setAppMessage({ kind: 'account-success', outcome: 'deleted' });
     } else {
       if (accountAction === 'archive') setSelectedAccountId(null);
-      setMessage(accountAction === 'archive' ? 'Đã lưu trữ tài khoản' : 'Đã khôi phục tài khoản');
+      setAppMessage({ kind: 'account-success', outcome: accountAction === 'archive' ? 'archived' : 'restored' });
     }
     setAccountAction(null);
   };
   const accountDetailVisible = view === 'accounts' && !!selectedAccount && !detail && !dialog && !accountForm && !adjustment && !accountAction;
   const accountDetailSuccess: { text: string; lang: Locale } | undefined = success && statusText ? {
     text: statusText,
-    lang: message?.kind === 'legacy' ? 'vi' : locale,
+    lang: locale,
   } : undefined;
   const openAdjustment = (id: string, original?: HistoryRow) => {
     if (!isActiveAccount(id)) return;
-    setMessage('');
+    setAppMessage(null);
     setConfirmDelete(false);
     setDetail(null);
     setAdjustment({ accountId: id, original });
   };
-  const saveAdjustment = async (delta: number, reason: string) => {
-    if (!adjustment || !adjustmentAccount || adjustmentAccount.archived || !Number.isSafeInteger(delta) || delta === 0) return 'Khoản điều chỉnh hoặc tài khoản không hợp lệ.';
+  const saveAdjustment = async (delta: number, reason: string): Promise<AccountSaveError | undefined> => {
+    if (!adjustment || !adjustmentAccount || adjustmentAccount.archived || !Number.isSafeInteger(delta) || delta === 0) return { key: 'invalidAdjustment' };
     const original = adjustment.original;
     const result=await execute({type:'adjustment.save',id:original?.id??newTransactionId(),originalId:original?.id,account:adjustmentAccount.value,delta,note:reason});
-    if(!result.ok)return result.error.message;
+    if(!result.ok)return result.error;
     setAdjustment(null);
-    setMessage(original ? 'Đã cập nhật điều chỉnh số dư' : 'Đã điều chỉnh số dư');
+    setAppMessage({ kind: 'account-success', outcome: original ? 'adjustment-updated' : 'adjusted' });
   };
-  const openAddAccount = () => { setSelectedAccountId(null); setMessage(''); setAccountForm('create'); };
-  const saveAccount = async (input: AccountInput) => {
+  const openAddAccount = () => { setSelectedAccountId(null); setAppMessage(null); setAccountForm('create'); };
+  const saveAccount = async (input: AccountInput): Promise<AccountSaveError | undefined> => {
     if (accountForm === 'edit' && selectedAccount && !selectedAccount.archived) {
       const id=selectedAccount.value;
       const draft=accountDraft(input);
       // Keep the existing locked opening balance contract.
       if(hasAccountTransactions(rows,id))draft.openingBalance=selectedAccount.openingBalance;
       const result=await execute({type:'account.save',id,draft});
-      if(!result.ok)return result.error.message;
-      setMessage('Đã cập nhật tài khoản mẫu');
+      if(!result.ok)return result.error;
+      setAppMessage({ kind: 'account-success', outcome: 'updated' });
     } else if (accountForm === 'create') {
       const result=await execute({type:'account.save',draft:accountDraft(input)});
-      if(!result.ok)return result.error.message;
+      if(!result.ok)return result.error;
       setSelectedAccountId(result.accountId??null);
-      setMessage('Đã tạo tài khoản mẫu');
+      setAppMessage({ kind: 'account-success', outcome: 'created' });
     }
     setAccountForm(null);
   };
@@ -192,9 +193,11 @@ export const PrototypeApp = () => {
     const timer = setTimeout(() => setAppMessage(null), 3000);
     return () => clearTimeout(timer);
   }, [message, success]);
-  // The session has no typed notice code. Only translate exact known local recovery
-  // notices while writes are blocked, and leave all other API messages verbatim.
-  const recoveryKey = writeBlocked ? recoveryNoticeKeys.find(key => notice === shellCopy.vi.recovery[key]) : undefined;
+  // Preserve existing diagnostics in Vietnamese without assigning them a language.
+  // English uses a safe summary rather than translating unknown text.
+  const sessionNotice = notice && ('diagnostic' in notice
+    ? locale === 'vi' && notice.diagnostic ? <span lang="">{notice.diagnostic}</span> : copy.sessionNotice[notice.kind]
+    : copy.recovery[notice.kind]);
   const nextLocale = locale === 'vi' ? 'en' : 'vi';
   const screens: Screens = {
     overview: <OverviewPage totalBalance={totalBalance} accountCount={accountOptions.length} monthlySummary={monthlySummary} rows={rows} budgets={overviewBudgets} openAccounts={() => show('accounts')} openBudgets={() => show('insights')} openTransactions={() => show('transactions')} openReports={()=>void navigate(reportsPath)} selectTransaction={selectTransaction} />,
@@ -204,25 +207,25 @@ export const PrototypeApp = () => {
     accounts: <AccountsList balances={balances} total={totalBalance} onSelect={setSelectedAccountId} onAdd={openAddAccount} />,
     settings: <>
       <SettingsEntry onCategories={() => show('categories')} />
-      {setPreviewLocale && <Button lang={nextLocale} onClick={() => setPreviewLocale(nextLocale)}>{copy.nextLocaleLabel}</Button>}
+      <Button lang={nextLocale} onClick={() => setLocale(nextLocale)}>{copy.nextLocaleLabel}</Button>
     </>,
     categories: <CategoryManagement onBack={() => show('settings')} refs={categoryRefs} onChange={changeCategory} />,
     notFound: <section className="mk-card"><h2>{copy.notFound.title}</h2><p>{copy.notFound.description}</p><Button variant="primary" onClick={() => show('overview')}>{copy.notFound.back}</Button></section>,
   };
 
   return <CategoryDirectory.Provider value={categoryDirectory}><AccountDirectory.Provider value={accounts}>
-    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={view === 'overview' || pathname === routes.insights || view === 'transactions' ? locale : undefined} overlays={<>
-      {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang="vi">
-        {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setMessage(''); setAccountForm('edit'); }} />}
+    <AppShell view={view} show={show} open={open} currentMonthNumber={currentMonthNumber} currentYear={currentYear} contentLang={locale} overlays={<>
+      {(accountDetailVisible || accountForm || accountAction || adjustment) && <div lang={locale}>
+        {accountDetailVisible && selectedAccount && <AccountDetail account={selectedAccount} balance={balances[selectedAccount.value] ?? 0} rows={rows} successMessage={accountDetailSuccess} onClose={() => setSelectedAccountId(null)} onSelectTransaction={selectTransaction} onTransfer={openAccountTransfer} onAdjust={openAdjustment} onAction={setAccountAction} onEdit={() => { setAppMessage(null); setAccountForm('edit'); }} />}
         {accountForm && <AccountForm existing={accountForm === 'edit' ? selectedAccount : undefined} openingLocked={accountForm === 'edit' && !!selectedAccount && hasAccountTransactions(rows, selectedAccount.value)} onClose={() => {if(!isBusy())setAccountForm(null);}} onSave={saveAccount} />}
         {accountAction && selectedAccount && <AccountActionDialog action={accountAction} account={selectedAccount} reason={actionReason(accountAction, selectedAccount)} balance={balances[selectedAccount.value] ?? 0} total={totalBalance} busy={busy} onClose={() => {if(!isBusy())setAccountAction(null);}} onConfirm={confirmAccountAction} />}
-        {adjustment && adjustmentAccount && <AdjustmentForm accountLabel={accountLabel} account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}
+        {adjustment && adjustmentAccount && <AdjustmentForm account={adjustmentAccount} balance={balances[adjustmentAccount.value] ?? 0} original={adjustment.original} onClose={() => { if(isBusy())return;setAdjustment(null); if (adjustment.original) setDetail(adjustment.original); }} onSave={saveAdjustment} />}
       </div>}
       {detail && <TransactionDetail detail={detail} detailClose={detailClose} isBusy={isBusy} busy={busy} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} setDetail={setDetail} allHistoryCats={allHistoryCats} activeAccountCount={accountOptions.length} rowAccountsActive={rowAccountsActive} populate={populate} openAdjustment={openAdjustment} removeDetail={removeDetail} />}
       {dialog && <TransactionForm {...form} />}
     </>}>
-      {notice && <div className="mk-message" lang={locale} role="alert"><div>
-        {recoveryKey ? copy.recovery[recoveryKey] : <span lang="vi">{notice}</span>}
+      {sessionNotice && <div className="mk-message" lang={locale} role="alert"><div>
+        {sessionNotice}
         {writeBlocked && <>
           <Button loading={busy} onClick={() => void reconcile()}>{copy.recovery.reconcile}</Button>
           {reconciled && <Button disabled={busy} onClick={() => {
@@ -236,7 +239,7 @@ export const PrototypeApp = () => {
       </div>}
       {statusText && !accountDetailVisible && <div role="status" lang={locale} className={'mk-message ' + (success ? 'mk-neko-success' : '')}>
         {success ? <NekoMascot mood="happy" className="mk-neko-toast" /> : <Info size={18} />}
-        {message?.kind === 'legacy' && locale === 'en' ? <span lang="vi">{statusText}</span> : statusText}
+        {statusText}
         <button aria-label={copy.dismissNotice} onClick={() => setAppMessage(null)}><X size={18} /></button>
       </div>}
       <Outlet context={screens} />

@@ -13,9 +13,11 @@ type ShellCopy = {
   nextLocaleLabel: string;
   discardDraft: string;
   noActiveAccounts: string;
+  transferNeedsAccounts: string;
   dismissNotice: string;
   recurringError: string;
   retry: string;
+  sessionNotice: { transport: string; recurringSync: string };
   recovery: {
     blocked: string;
     reviewed: string;

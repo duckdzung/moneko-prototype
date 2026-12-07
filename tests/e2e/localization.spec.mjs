@@ -1,20 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { createMockLedgerStore } from '../../.test-build/mocks/ledger-store.js';
 
 const dialog = page => page.getByRole('dialog');
 const nav = (page, name) => page.locator('nav:visible').getByRole('button', { name, exact: true });
 
-test('DUC-27: standard HTTP build does not offer the English preview', async ({ page }) => {
-  const origin = 'http://127.0.0.1:4178';
-  const store = createMockLedgerStore(() => Date.parse('2026-12-04T05:00:00Z'));
-  await page.route(`${origin}/api/v1/ledger`, route => route.fulfill({ json: store.read() }));
-  await page.goto(`${origin}/settings`);
-  await expect(page.getByRole('heading', { name: 'Cài đặt', exact: true })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  await expect(page.getByRole('button', { name: 'English preview' })).toHaveCount(0);
-});
-
-test('DUC-27: locale preview keeps transaction payloads and dirty drafts across desktop and narrow mobile', async ({ page }, testInfo) => {
+test('DUC-27: changing language keeps transaction payloads and dirty drafts across desktop and narrow mobile', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 740 });
   await page.clock.setFixedTime(new Date('2026-12-03T17:30:00Z'));
   const transactionSaves = [];
@@ -33,7 +22,7 @@ test('DUC-27: locale preview keeps transaction payloads and dirty drafts across 
   await page.getByRole('button', { name: 'Cài đặt', exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('button', { name: 'Cài đặt', exact: true }).filter({ visible: true })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'English preview', exact: true }).click();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await nav(page, 'Transactions').click();

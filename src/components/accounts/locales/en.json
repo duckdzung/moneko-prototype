@@ -1,0 +1,164 @@
+{
+  "types": {
+    "cash": "Cash",
+    "bank": "Bank account",
+    "ewallet": "Digital wallet"
+  },
+  "common": {
+    "accountName": "Account name",
+    "accountType": "Account type",
+    "openingBalance": "Opening balance",
+    "currentBalance": "Current balance",
+    "negativeBalance": "Negative balance",
+    "totalBalance": "Current total balance",
+    "archivedName": "{name} · Archived",
+    "close": "Close",
+    "saveChanges": "Save changes",
+    "discard": "Discard unsaved changes?",
+    "amountSuffix": "VND"
+  },
+  "list": {
+    "groups": {
+      "cash": "Cash",
+      "bank": "Bank accounts",
+      "ewallet": "Digital wallets"
+    },
+    "totalLabel": "Total account balance",
+    "totalHeading": "Total balance",
+    "summary": {
+      "one": "{count} account · Current balance",
+      "other": "{count} accounts · Current balance"
+    },
+    "count": {
+      "one": "{count} account",
+      "other": "{count} accounts"
+    },
+    "emptyTitle": "No active accounts",
+    "emptyDescription": "Add an account or restore an archived account.",
+    "viewAccount": "View account",
+    "archived": "Archived accounts ({count})"
+  },
+  "detail": {
+    "title": "Account details",
+    "options": "Account options",
+    "close": "Close account details",
+    "currency": "Currency",
+    "note": "Note",
+    "archivedWarning": "This account is archived. Restore it before adding or editing transactions.",
+    "transfer": "Transfer money",
+    "transferDisabled": "You need at least 2 active accounts to transfer money.",
+    "history": "Transaction history",
+    "count": {
+      "one": "{count} transaction",
+      "other": "{count} transactions"
+    },
+    "emptyTitle": "No transactions yet",
+    "emptyDescription": "Transactions for this account will appear here."
+  },
+  "form": {
+    "add": "Add account",
+    "edit": "Edit account",
+    "create": "Create account",
+    "namePlaceholder": "For example: Cash, bank account...",
+    "openingLocked": "This account already has transactions. Use Adjust balance to correct its balance.",
+    "icon": "Icon",
+    "color": "Color",
+    "note": "Note (optional)",
+    "notePlaceholder": "Notes about this account",
+    "invalid": "Enter an account name and a valid balance in VND.",
+    "icons": {
+      "cash": "Cash",
+      "bank": "Bank",
+      "ewallet": "Digital wallet",
+      "wallet": "Wallet",
+      "card": "Card",
+      "savings": "Savings",
+      "work": "Work",
+      "gift": "Gift",
+      "investment": "Investment",
+      "family": "Family"
+    },
+    "colors": {
+      "green": "Green",
+      "blue": "Blue",
+      "oat": "Cream",
+      "amber": "Yellow",
+      "pink": "Pink"
+    }
+  },
+  "adjustment": {
+    "create": "Adjust balance",
+    "edit": "Edit adjustment",
+    "editWarning": "Editing the previous adjustment recalculates the current balance without changing other transactions.",
+    "createWarning": "Check for missing or duplicate transactions before adjusting the balance.",
+    "amount": "Adjustment amount",
+    "target": "Actual balance",
+    "negative": "Negative adjustment",
+    "previous": "Previous adjustment",
+    "next": "New adjustment",
+    "difference": "Difference",
+    "resultingBalance": "Balance after adjustment",
+    "zeroEdit": "To remove this adjustment, delete the adjustment transaction.",
+    "zeroCreate": "The balance already matches. No adjustment is needed.",
+    "unsafeAmount": "The amount exceeds the safe whole-number limit.",
+    "exclusion": "Adjustments do not count toward income, spending, or budgets.",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "For example: End-of-day balance check",
+    "confirm": "Confirm adjustment",
+    "invalid": "Enter a valid, nonzero whole amount in VND or change the note."
+  },
+  "action": {
+    "archive": {
+      "title": "Archive account",
+      "button": "Archive",
+      "description": "The account will be hidden from the active list. Its transaction history is kept, and you can restore the account at any time."
+    },
+    "restore": {
+      "title": "Restore account",
+      "button": "Restore",
+      "description": "The account will return to the active list and be available for new transactions."
+    },
+    "delete": {
+      "title": "Delete account",
+      "button": "Delete",
+      "description": "The account will be permanently deleted. This cannot be undone."
+    },
+    "balance": "Account balance",
+    "totalAfterDelete": "Total balance after deletion",
+    "acknowledge": "Got it",
+    "cancel": "Cancel"
+  },
+  "success": {
+    "created": "Sample account created",
+    "updated": "Sample account updated",
+    "archived": "Account archived",
+    "restored": "Account restored",
+    "deleted": "Sample account deleted",
+    "adjusted": "Balance adjusted",
+    "adjustment-updated": "Balance adjustment updated"
+  },
+  "errors": {
+    "blocks": {
+      "archiveNonzero": "Only accounts with a zero balance can be archived. Transfer money or adjust the balance first.",
+      "archiveActiveRules": "Active recurring transactions still use this account. Pause them or change their account first.",
+      "deleteTransactions": "This account has transactions and cannot be deleted. Archive it to keep its history.",
+      "deleteRules": "Recurring rules still use this account. Delete those rules or change their account first.",
+      "deleteBudgets": "This account is still used by these budgets: {names}. Change the budget scope before deleting. If a past period still uses the account, archive the account or delete the affected budgets.",
+      "fallback": "This action is not available for the account."
+    },
+    "invalidAdjustment": "The balance adjustment or account is not valid.",
+    "invalidOriginalAdjustment": "The original balance adjustment is not valid.",
+    "restoreToEdit": "Restore the account before editing it.",
+    "openingLocked": "This account already has transactions. Use Adjust balance instead.",
+    "invalidStatus": "The account status is not valid.",
+    "unsafeLedger": "The total exceeds the safe whole-number limit for VND. Enter a smaller amount.",
+    "notFound": "This account no longer exists.",
+    "invalidBody": "The request contains invalid information.",
+    "conflict": "The data has changed. Review it before trying again.",
+    "busy": "Another action is in progress. Try again shortly.",
+    "reconciliationRequired": "The result of the action is unknown. Review your data before continuing.",
+    "transport": "Could not connect to the service.",
+    "saveFallback": "Could not save the changes. Check the information and try again.",
+    "actionFallback": "Could not complete this action. Check the information and try again."
+  }
+}

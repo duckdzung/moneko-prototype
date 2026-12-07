@@ -1,14 +1,19 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LocaleContext } from './locale-context';
 import type { Locale } from './locale-context';
+import { writeLocalePreference } from './locale-preference';
 
-export function LocaleProvider({ children, previewEnabled = false }: {
+export function LocaleProvider({ children, initialLocale }: {
   children: ReactNode;
-  previewEnabled?: boolean;
+  initialLocale: Locale;
 }) {
-  const [previewLocale, setPreviewLocale] = useState<Locale>('vi');
-  const locale = previewEnabled ? previewLocale : 'vi';
+  const [locale, setLocale] = useState(initialLocale);
+
+  const selectLocale = useCallback((nextLocale: Locale) => {
+    setLocale(nextLocale);
+    writeLocalePreference(nextLocale);
+  }, []);
 
   useLayoutEffect(() => {
     const previous = document.documentElement.lang;
@@ -16,8 +21,5 @@ export function LocaleProvider({ children, previewEnabled = false }: {
     return () => { document.documentElement.lang = previous; };
   }, [locale]);
 
-  return <LocaleContext.Provider value={{
-    locale,
-    setPreviewLocale: previewEnabled ? setPreviewLocale : undefined,
-  }}>{children}</LocaleContext.Provider>;
+  return <LocaleContext.Provider value={{ locale, setLocale: selectLocale }}>{children}</LocaleContext.Provider>;
 }

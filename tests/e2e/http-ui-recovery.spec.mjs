@@ -41,7 +41,21 @@ test('DUC-22 real-mode UI: boot loading, HTTP failure, explicit retry and empty 
   expect(reads).toBe(2);expect(posts).toBe(0);expect(await noWorker(page)).toBe(true);
 });
 
-test('DUC-22 real-mode UI: rejected write, ambiguous committed write, blocked replay and explicit reconciliation',async({page})=>{
+const accountRecoveryVi={
+  overview:'Tổng quan',accounts:'Tài khoản',add:'Thêm tài khoản',name:'Tên tài khoản',balance:'Số dư ban đầu',save:'Tạo tài khoản',
+  rejected:'Dữ liệu kiểm thử không hợp lệ.',blocked:'Chưa xác định được kết quả thao tác',close:'Đóng',
+  review:'Đối chiếu dữ liệu',failed:'Chưa thể đối chiếu dữ liệu. Các thao tác ghi vẫn bị khóa.',resume:'Đã kiểm tra, mở lại thao tác ghi',
+  amountLocale:'vi-VN',currency:' ₫',
+};
+const accountRecoveryEn={
+  overview:'Overview',accounts:'Accounts',add:'Add account',name:'Account name',balance:'Opening balance',save:'Create account',
+  rejected:'Could not save the changes. Check the information and try again.',blocked:'The result of the action is unknown. Review your data before continuing.',close:'Close',
+  review:'Reconcile data',failed:'Couldn’t reconcile your data. Changes are still blocked.',resume:'I’ve reviewed the data. Re-enable changes',
+  amountLocale:'en-US',currency:' VND',
+};
+
+const accountRecovery=(copy,locale)=>async({page})=>{
+  if(locale==='en')await page.addInitScript(()=>localStorage.setItem('moneko.locale','en'));
   const store=makeStore();let reads=0,posts=0,failRead=false,release;
   const barrier=new Promise(resolve=>{release=resolve;});
   const initial=store.read();
@@ -63,16 +77,17 @@ test('DUC-22 real-mode UI: rejected write, ambiguous committed write, blocked re
     return json(route,{ok:false,error:{code:'CONFLICT',message:'Unexpected extra write'}},409);
   });
   await page.goto(origin);
-  await expect(page.getByRole('heading',{name:'Tổng quan',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:copy.overview,exact:true})).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang',locale);
   const total=page.locator('.mk-balance strong'),before=await total.innerText();
-  await nav(page,'Tài khoản');
-  await page.getByRole('button',{name:'Thêm tài khoản',exact:true}).click();
-  const form=page.getByRole('dialog',{name:'Thêm tài khoản'});
-  const label=form.getByLabel('Tên tài khoản',{exact:true}),amount=form.getByLabel('Số dư ban đầu',{exact:true});
-  const save=form.getByRole('button',{name:'Tạo tài khoản',exact:true});
+  await nav(page,copy.accounts);
+  await page.getByRole('button',{name:copy.add,exact:true}).click();
+  const form=page.getByRole('dialog',{name:copy.add});
+  const label=form.getByLabel(copy.name,{exact:true}),amount=form.getByLabel(copy.balance,{exact:true});
+  const save=form.getByRole('button',{name:copy.save,exact:true});
   await label.fill('QA HTTP recovery');await amount.fill('12345');
   await save.click();
-  await expect(form.getByRole('alert')).toHaveText('Dữ liệu kiểm thử không hợp lệ.');
+  await expect(form.getByRole('alert')).toHaveText(copy.rejected);
   await expect(label).toHaveValue('QA HTTP recovery');
   expect(store.read()).toEqual(initial);expect(posts).toBe(1);
   try{
@@ -81,31 +96,34 @@ test('DUC-22 real-mode UI: rejected write, ambiguous committed write, blocked re
     await expect(save).toBeDisabled();
     expect(store.read().accounts.filter(a=>a.label==='QA HTTP recovery')).toHaveLength(1);
   }finally{release();}
-  await expect(form.getByRole('alert')).toContainText('Chưa xác định được kết quả thao tác');
+  await expect(form.getByRole('alert')).toContainText(copy.blocked);
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(form.getByRole('alert')).toContainText('Chưa xác định được kết quả thao tác');
+  await expect(form.getByRole('alert')).toContainText(copy.blocked);
   expect(posts).toBe(2);
   // Review from the unobscured session banner; dismiss dirty form explicitly.
   page.once('dialog',d=>d.accept());
-  await form.getByRole('button',{name:'Đóng',exact:true}).click();
+  await form.getByRole('button',{name:copy.close,exact:true}).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText('QA HTTP recovery',{exact:true})).toHaveCount(0);
-  const review=page.getByRole('button',{name:'Đối chiếu dữ liệu',exact:true});
+  const review=page.getByRole('button',{name:copy.review,exact:true});
   failRead=true;await review.click();
-  await expect(page.getByText('Chưa thể đối chiếu dữ liệu. Các thao tác ghi vẫn bị khóa.',{exact:false})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Đã kiểm tra, mở lại thao tác ghi'})).toHaveCount(0);
+  await expect(page.getByText(copy.failed,{exact:false})).toBeVisible();
+  await expect(page.getByRole('button',{name:copy.resume})).toHaveCount(0);
   await review.click();
   await expect(page.getByText('QA HTTP recovery',{exact:true})).toBeVisible();
-  const resume=page.getByRole('button',{name:'Đã kiểm tra, mở lại thao tác ghi'});
+  const resume=page.getByRole('button',{name:copy.resume});
   await expect(resume).toBeVisible();
   page.once('dialog',d=>d.dismiss());await resume.click();await expect(resume).toBeVisible();
   page.once('dialog',d=>d.accept());await resume.click();await expect(resume).toHaveCount(0);
-  await nav(page,'Tổng quan');
+  await nav(page,copy.overview);
   const numeric=text=>Number(text.replace(/\D/g,''));
-  await expect(total).toHaveText((numeric(before)+12345).toLocaleString('vi-VN')+' ₫');
+  await expect(total).toHaveText((numeric(before)+12345).toLocaleString(copy.amountLocale)+copy.currency);
   expect(posts).toBe(2);expect(reads).toBe(3);expect(await noWorker(page)).toBe(true);
-});
+};
+
+test('DUC-22 real-mode UI: rejected write, ambiguous committed write, blocked replay and explicit reconciliation',accountRecovery(accountRecoveryVi,'vi'));
+test('DUC-34 real-mode UI: rejected write, ambiguous committed write, blocked replay and explicit reconciliation in English',accountRecovery(accountRecoveryEn,'en'));
 
 test('DUC-9 real-mode budget: rejected create, ambiguous committed create, reconciliation without replay',async({page})=>{
   const store=makeStore();let reads=0,posts=0,release;

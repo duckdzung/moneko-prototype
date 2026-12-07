@@ -1,0 +1,158 @@
+{
+  "settings": {
+    "label": "Cài đặt",
+    "management": "Quản lý",
+    "categories": "Danh mục",
+    "description": "Quản lý danh mục thu nhập và chi tiêu"
+  },
+  "management": "Quản lý danh mục",
+  "types": { "label": "Loại danh mục", "expense": "Chi tiêu", "income": "Thu nhập" },
+  "toolbar": { "label": "Thao tác danh mục", "add": "Thêm", "sort": "Sắp xếp", "done": "Xong" },
+  "tree": {
+    "active": "Danh mục hoạt động",
+    "groupsOne": "{count} nhóm",
+    "groupsOther": "{count} nhóm",
+    "childrenOne": "{count} danh mục con",
+    "childrenOther": "{count} danh mục con",
+    "empty": "Chưa có danh mục hoạt động.",
+    "options": "Tùy chọn {name}",
+    "updated": "Đã cập nhật danh mục."
+  },
+  "archive": {
+    "heading": "Danh mục đã lưu trữ ({count})",
+    "status": "Đã lưu trữ",
+    "empty": "Chưa có danh mục đã lưu trữ."
+  },
+  "actions": {
+    "addChild": "Thêm danh mục con",
+    "edit": "Chỉnh sửa",
+    "move": "Di chuyển",
+    "archive": "Lưu trữ",
+    "restore": "Khôi phục",
+    "delete": "Xóa",
+    "close": "Đóng",
+    "cancel": "Hủy",
+    "acknowledge": "Đã hiểu"
+  },
+  "form": {
+    "addTitle": "Thêm danh mục",
+    "editTitle": "Chỉnh sửa danh mục",
+    "name": "Tên danh mục",
+    "placeholder": "Nhập tên danh mục",
+    "parent": "Danh mục cha",
+    "child": "{parent} / Danh mục con",
+    "requiresParentType": "Danh mục con có cùng loại với danh mục cha.",
+    "typeLocked": "Không đổi loại khi có dữ liệu tham chiếu.",
+    "typeWarning": "Đổi loại sẽ chuyển cả nhóm và giữ nguyên ID.",
+    "icon": "Biểu tượng",
+    "tone": "Màu sắc",
+    "create": "Tạo danh mục",
+    "save": "Lưu thay đổi",
+    "discard": "Bỏ thay đổi chưa lưu?"
+  },
+  "tones": {
+    "oat": "Nâu",
+    "green": "Xanh lá",
+    "blue": "Xanh dương",
+    "amber": "Vàng",
+    "pink": "Hồng"
+  },
+  "icons": {
+    "Utensils": "Utensils",
+    "Coffee": "Coffee",
+    "Cookie": "Cookie",
+    "House": "House",
+    "Zap": "Zap",
+    "Wifi": "Wifi",
+    "Car": "Car",
+    "Fuel": "Fuel",
+    "ParkingSquare": "ParkingSquare",
+    "ShoppingBag": "ShoppingBag",
+    "Shirt": "Shirt",
+    "Package": "Package",
+    "Laptop": "Laptop",
+    "HeartPulse": "HeartPulse",
+    "Dumbbell": "Dumbbell",
+    "BookOpen": "BookOpen",
+    "GraduationCap": "GraduationCap",
+    "Gamepad2": "Gamepad2",
+    "Plane": "Plane",
+    "Calendar": "Calendar",
+    "User": "User",
+    "Users": "Users",
+    "Gift": "Gift",
+    "PawPrint": "PawPrint",
+    "Wallet": "Wallet",
+    "CreditCard": "CreditCard",
+    "Briefcase": "Briefcase",
+    "TrendingUp": "TrendingUp",
+    "Coins": "Coins",
+    "Banknote": "Banknote"
+  },
+  "move": {
+    "title": "Di chuyển danh mục",
+    "description": "Chuyển {name} sang danh mục cha khác. Giao dịch cũ giữ nguyên ID; thống kê theo nhóm mới.",
+    "group": "Danh mục cha mới",
+    "empty": "Không có danh mục cha phù hợp.",
+    "confirm": "Xác nhận di chuyển"
+  },
+  "confirmation": {
+    "archive": {
+      "title": "Lưu trữ danh mục",
+      "description": "Danh mục không dùng cho giao dịch mới. Lịch sử vẫn được giữ.",
+      "affectedOne": "{count} danh mục con đang hoạt động cũng sẽ được lưu trữ.",
+      "affectedOther": "{count} danh mục con đang hoạt động cũng sẽ được lưu trữ."
+    },
+    "restore": {
+      "title": "Khôi phục danh mục",
+      "description": "Khôi phục danh mục và các con được lưu trữ cùng cha, nếu có."
+    },
+    "delete": {
+      "title": "Xóa danh mục",
+      "description": "Xóa vĩnh viễn danh mục chưa có dữ liệu tham chiếu."
+    }
+  },
+  "sort": {
+    "title": "Sắp xếp danh mục",
+    "handle": "Sắp xếp {name}",
+    "handleTitle": "Giữ và kéo; nhấn để xem thao tác sắp xếp",
+    "hint": "Giữ và kéo biểu tượng để sắp xếp. Nhấn biểu tượng để xem thao tác lên/xuống.",
+    "up": "Lên trên",
+    "down": "Xuống dưới",
+    "cancelled": "Đã hủy sắp xếp.",
+    "unchanged": "Thứ tự không thay đổi.",
+    "moved": "Đã chuyển đến vị trí {position}.",
+    "picked": "Đã chọn danh mục ở vị trí {position} trên {count}. Dùng phím lên xuống, Space để thả hoặc Escape để hủy.",
+    "target": "Vị trí thả {position} trên {count}.",
+    "instructions": "Nhấn Space để bắt đầu kéo, phím lên xuống để di chuyển, Space để thả, Escape để hủy. Enter mở menu sắp xếp.",
+    "dragStarted": "Đã bắt đầu kéo danh mục.",
+    "dragOver": "Đang kéo qua vị trí {position} trên {count}.",
+    "dragOutside": "Danh mục đang ở ngoài nhóm.",
+    "dragDropped": "Đã thả danh mục ở vị trí {position} trên {count}.",
+    "dragNotDropped": "Danh mục không được thả vào vị trí mới."
+  },
+  "references": { "recurring": "Định kỳ: {name}", "budget": "Ngân sách: {name}" },
+  "errors": {
+    "emptyName": "Nhập tên danh mục.",
+    "invalidParent": "Chọn danh mục cha đang hoạt động cùng loại.",
+    "parentHasChildren": "Danh mục có con không thể trở thành danh mục con.",
+    "duplicateName": "Tên danh mục đã tồn tại trong nhóm này.",
+    "notFound": "Danh mục không còn tồn tại.",
+    "alreadyArchived": "Danh mục đã lưu trữ.",
+    "archiveBlocked": "Dừng hoặc đổi danh mục liên quan trước: {references}.",
+    "alreadyActive": "Danh mục đang hoạt động.",
+    "restoreParent": "Khôi phục danh mục cha trước.",
+    "deleteChildren": "Danh mục còn danh mục con. Xóa hoặc di chuyển các danh mục con trước.",
+    "deleteReferenced": "Danh mục còn dữ liệu tham chiếu. Hãy lưu trữ thay vì xóa.",
+    "invalidCategory": "Danh mục không hợp lệ.",
+    "restoreBeforeEdit": "Khôi phục danh mục trước khi chỉnh sửa.",
+    "useMove": "Sử dụng Di chuyển để đổi danh mục cha.",
+    "cannotChangeType": "Không thể đổi loại danh mục này.",
+    "moveChildOnly": "Chỉ di chuyển danh mục con đang hoạt động.",
+    "reorderSiblingsOnly": "Chỉ sắp xếp danh mục hoạt động trong cùng nhóm.",
+    "busy": "Đang xử lý thao tác khác. Vui lòng thử lại sau.",
+    "reconciliation": "Chưa xác định được kết quả thao tác. Hãy đối chiếu dữ liệu trước khi tiếp tục.",
+    "transport": "Không thể kết nối để cập nhật danh mục. Vui lòng thử lại sau.",
+    "fallback": "Không thể cập nhật danh mục. Kiểm tra thay đổi rồi thử lại."
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "settings": {
+    "label": "Settings",
+    "management": "Manage",
+    "categories": "Categories",
+    "description": "Manage income and expense categories"
+  },
+  "management": "Manage categories",
+  "types": { "label": "Category type", "expense": "Expenses", "income": "Income" },
+  "toolbar": { "label": "Category actions", "add": "Add", "sort": "Reorder", "done": "Done" },
+  "tree": {
+    "active": "Active categories",
+    "groupsOne": "{count} group",
+    "groupsOther": "{count} groups",
+    "childrenOne": "{count} subcategory",
+    "childrenOther": "{count} subcategories",
+    "empty": "No active categories yet.",
+    "options": "Options for {name}",
+    "updated": "Categories updated."
+  },
+  "archive": {
+    "heading": "Archived categories ({count})",
+    "status": "Archived",
+    "empty": "No archived categories yet."
+  },
+  "actions": {
+    "addChild": "Add subcategory",
+    "edit": "Edit",
+    "move": "Move",
+    "archive": "Archive",
+    "restore": "Restore",
+    "delete": "Delete",
+    "close": "Close",
+    "cancel": "Cancel",
+    "acknowledge": "Got it"
+  },
+  "form": {
+    "addTitle": "Add category",
+    "editTitle": "Edit category",
+    "name": "Category name",
+    "placeholder": "Enter a category name",
+    "parent": "Parent category",
+    "child": "{parent} / Subcategory",
+    "requiresParentType": "Subcategories have the same type as their parent.",
+    "typeLocked": "You can’t change the type while this category is in use.",
+    "typeWarning": "Changing the type moves the whole group without changing its IDs.",
+    "icon": "Icon",
+    "tone": "Color",
+    "create": "Create category",
+    "save": "Save changes",
+    "discard": "Discard unsaved changes?"
+  },
+  "tones": { "oat": "Brown", "green": "Green", "blue": "Blue", "amber": "Yellow", "pink": "Pink" },
+  "icons": {
+    "Utensils": "Utensils",
+    "Coffee": "Coffee",
+    "Cookie": "Cookie",
+    "House": "House",
+    "Zap": "Lightning bolt",
+    "Wifi": "Wi-Fi",
+    "Car": "Car",
+    "Fuel": "Fuel",
+    "ParkingSquare": "Parking",
+    "ShoppingBag": "Shopping bag",
+    "Shirt": "Shirt",
+    "Package": "Package",
+    "Laptop": "Laptop",
+    "HeartPulse": "Heartbeat",
+    "Dumbbell": "Dumbbell",
+    "BookOpen": "Open book",
+    "GraduationCap": "Graduation cap",
+    "Gamepad2": "Game controller",
+    "Plane": "Plane",
+    "Calendar": "Calendar",
+    "User": "Person",
+    "Users": "People",
+    "Gift": "Gift",
+    "PawPrint": "Paw print",
+    "Wallet": "Wallet",
+    "CreditCard": "Credit card",
+    "Briefcase": "Briefcase",
+    "TrendingUp": "Rising trend",
+    "Coins": "Coins",
+    "Banknote": "Banknote"
+  },
+  "move": {
+    "title": "Move category",
+    "description": "Move {name} to a different parent category. Existing transactions keep their IDs, and reports use the new group.",
+    "group": "New parent category",
+    "empty": "There are no other eligible parent categories.",
+    "confirm": "Confirm move"
+  },
+  "confirmation": {
+    "archive": {
+      "title": "Archive category",
+      "description": "You won’t be able to use this category for new transactions. Existing transactions stay in your history.",
+      "affectedOne": "{count} active subcategory will also be archived.",
+      "affectedOther": "{count} active subcategories will also be archived."
+    },
+    "restore": {
+      "title": "Restore category",
+      "description": "This also restores any subcategories that were archived with their parent."
+    },
+    "delete": {
+      "title": "Delete category",
+      "description": "This permanently deletes the category. It isn’t linked to any data."
+    }
+  },
+  "sort": {
+    "title": "Reorder categories",
+    "handle": "Reorder {name}",
+    "handleTitle": "Hold and drag, or press for reorder options",
+    "hint": "Hold and drag the handle to reorder. Press it for move up or down options.",
+    "up": "Move up",
+    "down": "Move down",
+    "cancelled": "Reordering cancelled.",
+    "unchanged": "Order unchanged.",
+    "moved": "Moved to position {position}.",
+    "picked": "Picked up category at position {position} of {count}. Use the arrow keys to move, Space to drop, or Escape to cancel.",
+    "target": "Drop position {position} of {count}.",
+    "instructions": "Press Space to pick up, the up or down arrow to move, Space to drop, or Escape to cancel. Press Enter for reorder options.",
+    "dragStarted": "Picked up category.",
+    "dragOver": "Dragging over position {position} of {count}.",
+    "dragOutside": "The category is outside its group.",
+    "dragDropped": "Dropped category at position {position} of {count}.",
+    "dragNotDropped": "The category wasn’t dropped in a new position."
+  },
+  "references": { "recurring": "Recurring: {name}", "budget": "Budget: {name}" },
+  "errors": {
+    "emptyName": "Enter a category name.",
+    "invalidParent": "Choose an active parent category of the same type.",
+    "parentHasChildren": "A category with subcategories can’t become a subcategory.",
+    "duplicateName": "A category with this name already exists in this group.",
+    "notFound": "This category no longer exists.",
+    "alreadyArchived": "This category is already archived.",
+    "archiveBlocked": "Pause the linked items or change their category first: {references}.",
+    "alreadyActive": "This category is already active.",
+    "restoreParent": "Restore the parent category first.",
+    "deleteChildren": "Delete or move the subcategories before deleting this category.",
+    "deleteReferenced": "This category is still linked to data. Archive it instead of deleting it.",
+    "invalidCategory": "This category is invalid.",
+    "restoreBeforeEdit": "Restore the category before editing it.",
+    "useMove": "Use Move to change the parent category.",
+    "cannotChangeType": "You can’t change this category’s type.",
+    "moveChildOnly": "Only active subcategories can be moved.",
+    "reorderSiblingsOnly": "You can only reorder active categories within the same group.",
+    "busy": "Another change is in progress. Try again shortly.",
+    "reconciliation": "We couldn’t confirm the result. Review the data before continuing.",
+    "transport": "Couldn’t connect to update categories. Try again shortly.",
+    "fallback": "Couldn’t update categories. Check your changes and try again."
+  }
+}

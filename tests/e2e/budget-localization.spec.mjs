@@ -18,7 +18,7 @@ test('DUC-29: budget localization preserves draft protection, confirmations and 
   await nav(page, 'Phân tích').click();
   await expect(page.getByRole('heading', { name: 'Ngân sách', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cài đặt', exact: true }).filter({ visible: true }).click();
-  await page.getByRole('button', { name: 'English preview', exact: true }).click();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await nav(page, 'Insights').click();
   await expect(page.getByRole('heading', { name: 'Budgets', exact: true })).toBeVisible();

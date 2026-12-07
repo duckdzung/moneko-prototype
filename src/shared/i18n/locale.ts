@@ -1,3 +1,3 @@
 export { LocaleProvider } from './LocaleProvider';
-export { useLocale, useLocalePreview } from './locale-context';
+export { useLocale, useSetLocale } from './locale-context';
 export type { Locale } from './locale-context';

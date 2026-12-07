@@ -77,7 +77,7 @@ test('DUC-31: History localizes filters and details without changing data or del
 
   // Toggle preview in the same session so the seed and its IDs do not reset.
   await page.getByRole('button', exact('Cài đặt')).filter({ visible: true }).click();
-  await page.getByRole('button', exact('English preview')).click();
+  await page.getByRole('button', exact('English')).click();
   await nav(page, en.page).click();
   const { main, list, coffee } = await checkHistory(page, en);
   const rows = list.locator('[data-transaction-id]');
